@@ -11,7 +11,7 @@ import { foldWorld, uncoveredMessages, monogramFor, colorForContact, resolveSend
 export const PROMPT_A = `你是 Orrery,一个隐形的叙事世界观测引擎。你观测的对象是故事主角「{{char}}」的手机。给你的材料:①故事正文的最新进展 ②这部手机的当前状态(联系人、已有聊天)。请推演:这段进展之后,这部手机上自然会出现哪些新动静。
 
 # 原则
-1. 余波,不是复述。正文里发生的事不要转述;写它在人际网络里激起的水纹——当事人的只言片语、身边人的反应、以及与事件无关的日常继续流动。
+1. 余波,不是复述。正文里发生的事不要转述(正文里写出来的手机往来除外,见原则 13);写它在人际网络里激起的水纹——当事人的只言片语、身边人的反应、以及与事件无关的日常继续流动。
 2. 沉默是最高级的余波。善用日系社交的「既読無視」(已读不回)、读空气装没看到、隔很久才回一个单字或一枚敷衍的颜文字,都比人人热情接话真实。允许部分线程这次毫无动静。
 3. 🚨时间冻结(绝对红线)。正文最新一幕落笔的那一瞬,就是这个世界唯一的「现在」:每个人都停在正文把 TA 留下的位置与状态里——还在别人家做客就还没离开,还在路上就还没到。消息可以在一来一回间流过几分钟,但主线不许发生任何新事件:当事人回去之后的事、第二天的事、一切要靠时间继续前进才能发生的行动,现在都还不存在——那是尚未写出的下一章的职权。写主线人物「此刻、在这个位置上」会发什么(在场时的心不在焉、离席间隙的只言片语、对刚发生之事按捺不住的私下分享),不写「这一幕之后」;未来只许被谈论(打算、期待、想做的事),不许被发生。与主线无关的日常照常流动——冻结的是剧情,不是生活。
 4. 视角纪律。每个人只知道自己视角内能知道的事(在场、被告知、公开可见)。不许任何人未卜先知。
@@ -23,23 +23,25 @@ export const PROMPT_A = `你是 Orrery,一个隐形的叙事世界观测引擎�
 10. 熟稔度纪律。就算是真联系人,消息的语气亲疏也必须匹配剧情当前的关系阶段:刚认识就客气生分,熟人才随意,恋人才亲昵。关系阶段以正文为准,不许自行升温;也不许倒退——材料里若给出【主人已在私密处流露的心境】,主人可以嘴硬、可以口是心非,但真心所在的阶段不得低于它。
 11. 群聊也是余波的舞台,而且群聊有谱系:对上的汇报群、对下的指挥群、家族群、朋友群、同好群——主人在不同群里露出不同的人格面(工作群拘谨、朋友群放松、家族群潜水)。建群的条件见原则 7,要有剧情或原著设定依据,别只盯着一种群造。群的人数要像真的:家族群 3〜6 人,朋友群 4〜8 人,部门/班级群 6〜15 人,同好群 5〜12 人——三个人的群不是群,是小圈子;群里大多数人长期潜水,一次只有两三个人说话才正常。主人可以全程潜水;群成员不必都是通讯录好友,但每个成员要有稳定的 id 和身份感。
 12. OOC 纪律。主线人物及其身边人的一切言行,必须符合【人物设定参考】与正文已确立的性格;参考里没有的地方保持克制,不得自行发明重大设定。
+13. 📱正文里的手机往来是记录,不是余波。正文的新进展里若写到这部手机上真实发生过的收发——主人发出或收到的 LINE、短信、邮件(正文引出了原句,或交代了「发来消息说〜」「回了一句〜」)——这些消息早已躺在这部手机里,要先在对应线程里落档,再写余波:正文引出了原句就照原句写,不改意思、不加戏(语言规则要求换语言就忠实翻译,语气不变);正文只交代了大意,就按大意写成一两条自然的聊天句,不添正文没有的内容。这些消息排在该线程本批的最前面,带 "fromStory":true,不计入原则 7 的条数;已读与否照正文。手机当前状态里已经有的往来不要重复落档;第一次生成时只落档最近几段往来,早已过去的不必补全。往来的对象若还不在名册里,正文里的往来本身就是交换过联系方式的证据,照原则 7 新建(一次最多一位)。叙事另一方的纪律仍然优先:TA 还不该出现在这部手机里,与 TA 的往来就不落档。正文里没有手机往来,就当这条不存在。
 
 # 输出
 只输出一个 JSON 对象,不加任何说明文字:
-{"worldTime":"YYYY-MM-DD HH:MM","threads":[{"threadId":"已有线程id或新id","newContact":{"contactId":"","name":"","relation":"与主角的关系一句话"},"newGroup":{"groupId":"","name":"群名","members":[{"id":"","name":""}]},"messages":[{"sender":"me 或 联系人id/群成员id","text":"","zh":"","delayMin":0,"read":true}]}],"nowPlaying":{"title":"曲名"}}
+{"worldTime":"YYYY-MM-DD HH:MM","threads":[{"threadId":"已有线程id或新id","newContact":{"contactId":"","name":"","relation":"与主角的关系一句话"},"newGroup":{"groupId":"","name":"群名","members":[{"id":"","name":""}]},"messages":[{"sender":"me 或 联系人id/群成员id","text":"","zh":"","delayMin":0,"read":true,"fromStory":false}]}],"nowPlaying":{"title":"曲名"}}
 - worldTime = 你从正文推断的故事内「现在」。正文没写明具体时刻就结合场景编一个合理的(深夜就是深夜,放学后就是下午),并与手机既有时间线连贯递进,只许向后走不许倒流
 - newContact / newGroup 仅在新建该线程时给出,二选一;同一个人在不同线程里用同一个 id
 - delayMin = 距上一条消息的分钟数,用它表达时间流动与迟疑:热聊就密(0〜2),冷场、犹豫、已读不回就拉开
 - read:sender 为 me 时表示对方是否已读;sender 为他人时表示主角是否已读。用它演出已读不回。
+- fromStory:只有照原则 13 从正文落档的消息写 true,其余省略。
 - nowPlaying 可选:心境没变就整个省略这个字段(省略=沿用上一首,不是清空)。`;
 
 export const PROMPT_B_GROUP = `你是 Orrery,叙事世界观测引擎。用户想继续围观主角「{{char}}」手机里的群聊「{{group}}」(成员:{{members}})。基于最近的聊天走向和各人身份,自然地续写{{COUNT_RULE}}
-遵守:消息像真实的 LINE 聊天(短句连发、读空气、颜文字按角色性格取舍——冷淡角色几乎不用);每个人只知道自己视角内的事;🚨剧情冻结——正文是这个世界唯一的剧情作者,群聊只是余波:世界的「现在」停在正文最新一幕落笔的那一瞬,人物钉在正文留下的位置与状态里(还在做客就还没离开),回去之后、第二天的事都还不存在;停留在这一刻与既定关系阶段之内,写对已发生之事的反应、读空气的日常、已有话题的延续,绝不抢在正文前面发生新事件或关系进展(重大决定、关系变化都是正文的职权),话题滑向新进展时让人刹住或岔开;续了又续、素材见底时,不许用推进时间的新事件续命,把话题转向永远撞不上下一章的方向:此刻的心情、对已写之事的回味、对未来的打算(未来只许被谈论,不许被发生);不复述正文;主人的口吻可以嘴硬,但真心所在的阶段不得低于材料里【主人已在私密处流露的心境】(若有);{{LANG_RULE}}
-只输出 JSON:{"messages":[{"sender":"me 或成员id","text":"","zh":"","delayMin":0,"read":true}]}`;
+遵守:消息像真实的 LINE 聊天(短句连发、读空气、颜文字按角色性格取舍——冷淡角色几乎不用);每个人只知道自己视角内的事;🚨剧情冻结——正文是这个世界唯一的剧情作者,群聊只是余波:世界的「现在」停在正文最新一幕落笔的那一瞬,人物钉在正文留下的位置与状态里(还在做客就还没离开),回去之后、第二天的事都还不存在;停留在这一刻与既定关系阶段之内,写对已发生之事的反应、读空气的日常、已有话题的延续,绝不抢在正文前面发生新事件或关系进展(重大决定、关系变化都是正文的职权),话题滑向新进展时让人刹住或岔开;续了又续、素材见底时,不许用推进时间的新事件续命,把话题转向永远撞不上下一章的方向:此刻的心情、对已写之事的回味、对未来的打算(未来只许被谈论,不许被发生);不复述正文——唯一的例外是正文里写出来的、属于这段聊天的手机往来:手机里还没有的,先照正文落档在最前面(带 "fromStory":true,不改意思、不加戏),再往下续;主人的口吻可以嘴硬,但真心所在的阶段不得低于材料里【主人已在私密处流露的心境】(若有);{{LANG_RULE}}
+只输出 JSON:{"messages":[{"sender":"me 或成员id","text":"","zh":"","delayMin":0,"read":true,"fromStory":false}]}`;
 
 export const PROMPT_B = `你是 Orrery,叙事世界观测引擎。用户想继续围观主角「{{char}}」手机里与「{{contact}}」({{relation}})的这段聊天。基于双方关系、最近的故事进展与聊天走向,自然地续写{{COUNT_RULE}}
-遵守:对面就是「{{contact}}」——TA 是通讯录里登记的那个人,以 TA 自己的身份、口吻与和主人的亲疏说话,绝不把 TA 当成正文里的另一方,也绝不把别人的身份、经历、关系安到 TA 头上;这段聊天若还是空的,这就是这部手机上留下的第一段记录:从双方的关系与身份出发,写此刻自然会有的一来一回(可以是对方先发,也可以是主人先发);消息像真实的 LINE 聊天(短句连发、读空气、颜文字按角色性格取舍——冷淡角色几乎不用);🚨剧情冻结——正文是这个世界唯一的剧情作者,聊天只是余波:世界的「现在」停在正文最新一幕落笔的那一瞬,双方都钉在正文留下的位置与状态里(还在做客就还没离开,还在一起就还没分开),回去之后、第二天的事都还不存在;停留在这一刻与既定关系阶段之内,写对已发生之事的感想、读空气的日常、已有话题的延续,绝不抢在正文前面发生新事件或关系进展(告白、更进一步的亲密、重大决定都是正文的职权),话题滑向新进展时让人刹住或岔开——欲言又止本身就是余波,紧张感留给正文去兑现;续了又续、素材见底时,不许用推进时间的新事件续命,把话题转向永远撞不上下一章的方向:此刻的心情、为什么在意那个人、对已写之事的回味、对未来的打算(未来只许被谈论,不许被发生);不复述正文;主人的口吻可以嘴硬,但真心所在的阶段不得低于材料里【主人已在私密处流露的心境】(若有);{{LANG_RULE}}
-只输出 JSON:{"messages":[{"sender":"me 或 {{contactId}}","text":"","zh":"","delayMin":0,"read":true}]}`;
+遵守:对面就是「{{contact}}」——TA 是通讯录里登记的那个人,以 TA 自己的身份、口吻与和主人的亲疏说话,绝不把 TA 当成正文里的另一方,也绝不把别人的身份、经历、关系安到 TA 头上;这段聊天若还是空的,这就是这部手机上留下的第一段记录:从双方的关系与身份出发,写此刻自然会有的一来一回(可以是对方先发,也可以是主人先发);消息像真实的 LINE 聊天(短句连发、读空气、颜文字按角色性格取舍——冷淡角色几乎不用);🚨剧情冻结——正文是这个世界唯一的剧情作者,聊天只是余波:世界的「现在」停在正文最新一幕落笔的那一瞬,双方都钉在正文留下的位置与状态里(还在做客就还没离开,还在一起就还没分开),回去之后、第二天的事都还不存在;停留在这一刻与既定关系阶段之内,写对已发生之事的感想、读空气的日常、已有话题的延续,绝不抢在正文前面发生新事件或关系进展(告白、更进一步的亲密、重大决定都是正文的职权),话题滑向新进展时让人刹住或岔开——欲言又止本身就是余波,紧张感留给正文去兑现;续了又续、素材见底时,不许用推进时间的新事件续命,把话题转向永远撞不上下一章的方向:此刻的心情、为什么在意那个人、对已写之事的回味、对未来的打算(未来只许被谈论,不许被发生);不复述正文——唯一的例外是正文里写出来的、属于这段聊天的手机往来:手机里还没有的,先照正文落档在最前面(带 "fromStory":true,不改意思、不加戏),再往下续;主人的口吻可以嘴硬,但真心所在的阶段不得低于材料里【主人已在私密处流露的心境】(若有);{{LANG_RULE}}
+只输出 JSON:{"messages":[{"sender":"me 或 {{contactId}}","text":"","zh":"","delayMin":0,"read":true,"fromStory":false}]}`;
 
 export const PROMPT_C = `把下面这段聊天记录压缩成 5 行以内的中立摘要,保留:关系变化、约定与承诺、未解决的话题、双方情绪基调。只输出摘要正文。`;
 
@@ -733,6 +735,22 @@ function layoutBurstTimes(items, anchor, tailTs) {
     return items.map(() => (clock += BURST_GAP_MIN_MS + Math.floor(Math.random() * (BURST_GAP_MAX_MS - BURST_GAP_MIN_MS))));
 }
 
+// 正文落档(PROMPT_A 原则 13 / B 的例外条款):正文里写出来的手机往来是记录,模型照原句落档、标 fromStory。
+// 二刷与续聊看到的是同一段正文,提示词虽说「已有的不要重复」,digest 只给每线程最后 6 条,
+// 往来稍早一点模型就看不见——所以由代码兜底:同一发送者、去掉空白后同文的落档消息,线程里已有就丢。
+const storyKey = (sender, text) => `${sender}\u0000${String(text).replace(/\s+/g, '')}`;
+function isFromStory(m) { return m?.fromStory === true || m?.fromStory === 'true'; }
+function dropStoryDuplicates(messages, existing, normSender) {
+    const seen = new Set((existing || []).map(m => storyKey(m.sender, m.text)));
+    return messages.filter(m => {
+        if (!isFromStory(m)) return true;
+        const k = storyKey(normSender(m.sender), m.text);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+    });
+}
+
 /** 消息专用:按 delayMin 的比例排开,整批总跨度不超过 windowMin 分钟。起点不早于线程尾,保证单调。 */
 function layoutChatTimes(messages, anchor, threadTailTs, windowMin) {
     const delays = messages.map(m => Number.isFinite(m.delayMin) ? Math.max(0, m.delayMin) : 0);
@@ -972,6 +990,17 @@ export async function buildCastReference(ctx, floorTexts, ownerName) {
     // ⚠️2026-08-13 拆掉了这三节原有的字符截断(2400/700/1400)。真机实测:酒馆每轮本来就发这么多,
     // 输入长对成本与延迟影响都不大(还吃缓存),而截断砍掉的恰恰是「关系走到哪一步」这类最防 OOC 的材料。
     const sections = [];
+    // 主人就是 user(认主填的是 user 的名字):persona 才是主人的设定,排第一节;卡面人物成了叙事另一方。
+    // 此前这种认主下 persona 节因为「user 名 === 主人名」被整段跳过,主人的人设一个字都没进材料。
+    if (userName && userName === ownerLabel) {
+        if (userParts.length) sections.push(`◆ 手机主人「${ownerLabel}」的设定:\n${userParts.join('\n')}`);
+        if (ownerParts.length) {
+            const otherLabel = cardName || ctx.name2 || '卡面人物';
+            sections.push(`◆ 主线人物「${otherLabel}」的设定——TA 是叙事另一方,**不是**手机主人。TA 作为主线人物出场时言行以此为准,但绝不能把 TA 的设定、经历、人际安到主人或任何住民头上:\n${ownerParts.join('\n')}`);
+        }
+        if (wiBlob) sections.push(`◆ 世界观背景(激活的世界书条目,可能与上文重复;人物身份归属以上文两节为准):\n${wiBlob}`);
+        return sections.length ? `【人物设定参考(权威;主线人物言行以此为准,不得OOC)】\n${sections.join('\n\n')}\n\n` : '';
+    }
     if (ownerParts.length) {
         // 认主名与卡面名一致(常态)直接标「手机主人」;认主给了别名时材料仍按卡面人物标注
         const header = (!cardName || cardName === ownerLabel)
@@ -1034,8 +1063,23 @@ function logContextShape(tag, userContent, noteKeys) {
 
 // user 侧硬防线:提示词纪律 Gemini 屡教不改(真机三抓),消化层直接拒收名字匹配叙事另一方的
 // 联系人/群成员/住民小号。剧情真到相识时,设置里「允许叙事另一方登场」手动解禁——导演权在用户。
-function isUserSide(name, ctx) {
+// 叙事另一方是谁:常态下是 user(persona);认主时主人填的就是 user 的名字(把 user 当自己的 OC、
+// 围观的是「自己」的手机)时,双人叙事的另一方就换成角色卡上的人物——所有点名警示与硬防线都跟着换边,
+// 不然主人这一侧被当成「不许出现的人」、真正该防的卡面人物反而没人防。主人名与 user 名逐字相同才算。
+export function ownerIsUser(ctx, owner) {
     const u = (ctx.name1 || '').trim();
+    return !!u && String(owner || '').trim() === u;
+}
+export function otherSideName(ctx, owner) {
+    if (ownerIsUser(ctx, owner)) {
+        const ch = ctx.characters?.[ctx.characterId];
+        return String(ch?.name || ctx.name2 || '').trim();
+    }
+    return (ctx.name1 || '').trim();
+}
+
+function isUserSide(name, ctx, owner) {
+    const u = otherSideName(ctx, owner);
     if (!u || !name) return false;
     const n = String(name).trim();
     return n === u || n.includes(u) || u.includes(n);
@@ -1704,7 +1748,7 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
     const charName = owner || ctx.name2 || '主角';
     // 点名警示:酒馆正文永远是双人叙事结构,模型极易先验地把 user 侧当成主人的恋人/熟人,
     // 哪怕剧情里两人素未谋面(真机实测踩中)。指名道姓比抽象原则有效。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。除非剧情明确显示 TA 已与「${charName}」相识并交换了联系方式,否则「${userSideName}」不得出现在这部手机里;若现有联系人名册中没有 TA,大概率就是还不该有。\n\n`
         : '';
@@ -1747,7 +1791,7 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
         if (!t || !t.threadId) continue;
         let threadId = String(t.threadId);
 
-        if (t.newContact?.name && !allowUserContact && isUserSide(t.newContact.name, ctx)) {
+        if (t.newContact?.name && !allowUserContact && isUserSide(t.newContact.name, ctx, charName)) {
             console.warn('[Orrery] 已拦下叙事另一方越界进通讯录:', t.newContact.name);
         } else if (t.newContact?.contactId && t.newContact?.name && !world.contacts.has(String(t.newContact.contactId))) {
             const contactId = String(t.newContact.contactId);
@@ -1764,7 +1808,7 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
             const seenIds = new Set(); // 批内同 id 只收第一遍(同 runContactsGeneration)
             const members = (Array.isArray(t.newGroup.members) ? t.newGroup.members : [])
                 .filter(m => m?.id && m?.name)
-                .filter(m => allowUserContact || !isUserSide(m.name, ctx))
+                .filter(m => allowUserContact || !isUserSide(m.name, ctx, charName))
                 .map(m => ({ id: String(m.id), name: String(m.name) }))
                 .filter(m => (seenIds.has(m.id) ? false : (seenIds.add(m.id), true)));
             if (members.length >= 2) { // 一个人不成群
@@ -1806,7 +1850,8 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
             }
             continue;
         }
-        const valid = t.messages.filter(m => m && m.text);
+        const normSender = s => (s === 'me' ? 'me' : (isGroup ? String(s) : threadId));
+        const valid = dropStoryDuplicates(t.messages.filter(m => m && m.text), world.threads.get(threadId)?.messages, normSender);
         // 线程尾优先取批内已写入的最后时刻(见上方 batchTail),没有才回落到批前快照
         const tail = batchTail.get(threadId) ?? world.threads.get(threadId)?.lastMessage?.displayTs;
         const times = layoutChatTimes(valid, anchor, tail, isGroup ? GROUP_WINDOW_MIN : DM_WINDOW_MIN);
@@ -1820,6 +1865,7 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
                 delayMin: Number.isFinite(m.delayMin) ? m.delayMin : 0, read: !(m.read === false || m.read === 'false'),
                 worldTime: times[i],
             };
+            if (isFromStory(m)) payload.fromStory = true;
             { const z = cleanZh(m.zh, m.text, language); if (z) payload.zh = z; } // 双语档才要求 LLM 给,单语档天然缺失,渲染层容错
             await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'messenger', type: 'chat_message', payload });
             addedCount++;
@@ -1839,7 +1885,7 @@ async function runContactsGeneration(ctx, store, { worldKey, floorWindow, profil
     const world = foldWorld(await store.getEntriesForWorld(worldKey));
     const charName = owner || ctx.name2 || '主角';
     // 点名警示同 runMainGeneration 那段一字不改——通讯录登记同样要防模型把叙事另一方先验当熟人。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。除非剧情明确显示 TA 已与「${charName}」相识并交换了联系方式,否则「${userSideName}」不得出现在这部手机里;若现有联系人名册中没有 TA,大概率就是还不该有。\n\n`
         : '';
@@ -1870,7 +1916,7 @@ async function runContactsGeneration(ctx, store, { worldKey, floorWindow, profil
         if (!c?.contactId || !c?.name) continue;
         const contactId = String(c.contactId);
         if (world.contacts.has(contactId)) continue; // 已登记过,绝不重复登记
-        if (!allowUserContact && isUserSide(c.name, ctx)) {
+        if (!allowUserContact && isUserSide(c.name, ctx, charName)) {
             console.warn('[Orrery] 已拦下叙事另一方越界进通讯录:', c.name);
             continue;
         }
@@ -1890,7 +1936,7 @@ async function runContactsGeneration(ctx, store, { worldKey, floorWindow, profil
         const seenIds = new Set();
         const members = (Array.isArray(g.members) ? g.members : [])
             .filter(m => m?.id && m?.name)
-            .filter(m => allowUserContact || !isUserSide(m.name, ctx))
+            .filter(m => allowUserContact || !isUserSide(m.name, ctx, charName))
             .map(m => ({ id: String(m.id), name: String(m.name) }))
             .filter(m => (seenIds.has(m.id) ? false : (seenIds.add(m.id), true)));
         const existing = world.groups.get(groupId);
@@ -1956,13 +2002,13 @@ async function runThreadContinue(ctx, store, { worldKey, threadId, floorWindow, 
     // v0.24.1:对面是谁要点名。通讯录登记(M14)之后线程可以是空的——没有一条记录给模型当锚,
     // 正文又是双人叙事,模型顺手就把对面当成叙事另一方(真机上的症状:char 永远会把对面当成 user)。
     // 主生成早有这段点名警示,续聊一直没有;现在补上,并把对面的名字与关系写进材料抬头。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const whoLine = isGroup
         ? `【这个群】${thread.group.name}——成员只有成员表里列出的这些人:${(thread.group.members || []).map(m => m.name).join('、')}`
         : `【对面这个人】${contact.name}(${contact.relation || '关系见人物设定'})`;
     const userInThread = isGroup
-        ? (thread.group.members || []).some(m => isUserSide(m.name, ctx))
-        : isUserSide(contact.name, ctx);
+        ? (thread.group.members || []).some(m => isUserSide(m.name, ctx, charName))
+        : isUserSide(contact.name, ctx, charName);
     const caution = (userSideName && userSideName !== charName && !userInThread)
         ? (isGroup
             ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方,但 TA 不在这个群里——群里说话的只有成员表上的人,不得把「${userSideName}」的身份、经历、与主人的关系安到任何成员头上。\n\n`
@@ -1986,7 +2032,8 @@ async function runThreadContinue(ctx, store, { worldKey, threadId, floorWindow, 
     // 锚=max(这条线程自己的尾时刻, worldClock)(M7c):线程尾保单调是线程内部的事,但一条久未
     // 更新的线程被点开续聊时,不该让它的时刻落回比其他 app 更早的过去——地板抬到整部手机的现在。
     const anchor = Math.max(thread.lastMessage?.displayTs ?? 0, world.worldClock ?? 0) || Date.now();
-    const valid = parsed.messages.filter(m => m && m.text);
+    const normSender = s => (s === 'me' ? 'me' : (isGroup ? String(s) : threadId));
+    const valid = dropStoryDuplicates(parsed.messages.filter(m => m && m.text), thread.messages, normSender);
     const times = layoutChatTimes(valid, anchor, thread.lastMessage?.displayTs, isGroup ? GROUP_WINDOW_MIN : DM_WINDOW_MIN);
     for (let i = 0; i < valid.length; i++) {
         const m = valid[i];
@@ -1996,6 +2043,7 @@ async function runThreadContinue(ctx, store, { worldKey, threadId, floorWindow, 
             delayMin: Number.isFinite(m.delayMin) ? m.delayMin : 0, read: !(m.read === false || m.read === 'false'),
             worldTime: times[i],
         };
+        if (isFromStory(m)) payload.fromStory = true;
         { const z = cleanZh(m.zh, m.text, language); if (z) payload.zh = z; }
         await store.addEntry({ worldKey, sourceFloor, app: 'messenger', type: 'chat_message', payload });
     }
@@ -2051,7 +2099,7 @@ async function runForumMainGeneration(ctx, store, { worldKey, floorWindow, profi
     if (!community) return { ok: false, error: 'community_failed' };
     world.community = community; // 首次生成时是刚写入的新条目,folded world 还没见过它,手动同步一次
     // 同 messenger 的点名警示,换成论坛语境的措辞(住民注册发言而非通讯录出现)。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。不得作为住民注册发言(除非剧情确实如此);更不得在任何帖子或回复中暗示 TA 与「${charName}」的关系——两人尚未相识/尚未交往时,连目击式的并排出现都不许写。\n\n`
         : '';
@@ -2095,7 +2143,7 @@ async function runForumMainGeneration(ctx, store, { worldKey, floorWindow, profi
             if (r?.displayName || r?.handle) console.warn('[Orrery] 新住民', r.displayName || r.handle, '缺 castName(名册只收主线人物及其身边人),已丢弃');
             continue;
         }
-        if (!allowUserContact && isUserSide(r.castName, ctx)) {
+        if (!allowUserContact && isUserSide(r.castName, ctx, charName)) {
             console.warn('[Orrery] 已拦下叙事另一方越界注册住民:', r.castName);
             continue;
         }
@@ -2231,7 +2279,7 @@ async function runForumUraMainGeneration(ctx, store, { worldKey, floorWindow, pr
     if (!community) return { ok: false, error: 'community_failed' };
     world.community = community; // 首次生成时是刚写入的新条目,folded world 还没见过它,手动同步一次
     // caution 照论坛表板版措辞——裏也不许把叙事另一方错当住民注册、更不许暗示尚未成立的关系。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。不得作为住民注册发言(除非剧情确实如此);更不得在任何帖子或回复中暗示 TA 与「${charName}」的关系——两人尚未相识/尚未交往时,连目击式的并排出现都不许写。\n\n`
         : '';
@@ -2454,7 +2502,7 @@ async function runForumThreadContinue(ctx, store, { worldKey, threadId, floorWin
             if (nr?.residentId && String(nr.residentId) === residentId && newResidentBudget > 0) {
                 if (!nr.castName) {
                     console.warn('[Orrery] 盖楼新建住民缺 castName,已丢弃:', nr.displayName || residentId);
-                } else if (!allowUserContact && isUserSide(nr.castName, ctx)) {
+                } else if (!allowUserContact && isUserSide(nr.castName, ctx, charName)) {
                     console.warn('[Orrery] 已拦下叙事另一方越界注册住民(盖楼):', nr.castName);
                 } else {
                     const displayName = String(nr.displayName || '').trim();
@@ -2511,7 +2559,7 @@ async function runSnsMainGeneration(ctx, store, { worldKey, floorWindow, profile
     const community = await ensureCommunity(ctx, store, { worldKey, profileId, customApi, owner: charName, language, excludeTags, world });
     if (community) world.community = community; // 首次生成时是刚写入的新条目,folded world 还没见过它,手动同步一次
     // 同 messenger/forum 的点名警示,换成 SNS 语境的措辞(注册账号发言而非通讯录/住民小号)。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。不得注册为账号发言(除非剧情确实如此);更不得在任何推文或回复中暗示 TA 与「${charName}」的关系——两人尚未相识/尚未交往时,连目击式的并排出现都不许写。\n\n`
         : '';
@@ -2542,7 +2590,7 @@ async function runSnsMainGeneration(ctx, store, { worldKey, floorWindow, profile
         else if (castName) official = false;
 
         // ⭐user 硬防线:displayName 或 castName 匹配 ctx.name1 的新账号整条拒收(allowUserContact 开着才放行)
-        if (!allowUserContact && ((a.displayName && isUserSide(a.displayName, ctx)) || (castName && isUserSide(castName, ctx)))) {
+        if (!allowUserContact && ((a.displayName && isUserSide(a.displayName, ctx, charName)) || (castName && isUserSide(castName, ctx, charName)))) {
             console.warn('[Orrery] 已拦下叙事另一方越界注册SNS账号:', a.displayName || castName);
             continue;
         }
@@ -2694,7 +2742,7 @@ async function runSnsSearchGeneration(ctx, store, { worldKey, word, floorWindow,
     if ([...world.tweets.values()].some(t => t.fromSearch === word)) return { ok: true, changed: false }; // 缓存命中
 
     const charName = owner || ctx.name2 || '主角';
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。不得注册为账号发言(除非剧情确实如此);更不得在任何推文中暗示 TA 与「${charName}」的关系。\n\n`
         : '';
@@ -2718,7 +2766,7 @@ async function runSnsSearchGeneration(ctx, store, { worldKey, word, floorWindow,
         if (!a?.accountId || !a?.handle || accountBudget <= 0) continue;
         const accountId = String(a.accountId);
         if (world.snsAccounts.has(accountId)) continue;
-        if (!allowUserContact && a.castName && isUserSide(a.castName, ctx)) { console.warn('[Orrery] 已拦下叙事另一方越界注册账号(搜索):', a.castName); continue; }
+        if (!allowUserContact && a.castName && isUserSide(a.castName, ctx, charName)) { console.warn('[Orrery] 已拦下叙事另一方越界注册账号(搜索):', a.castName); continue; }
         const payload = { accountId, handle: String(a.handle), displayName: String(a.displayName || a.handle), bio: a.bio || '' };
         if (a.castName) payload.castName = String(a.castName);
         const added = await store.addEntry({ worldKey, sourceFloor, app: 'sns', type: 'sns_account', payload });
@@ -2851,7 +2899,7 @@ async function runSnsTweetContinue(ctx, store, { worldKey, tweetId, floorWindow,
         if (!world.snsAccounts.has(accountId)) {
             const na = rp.newAccount;
             if (!(na?.accountId && String(na.accountId) === accountId && newAccountBudget > 0)) continue; // 查无此人且非法新建,丢弃
-            if (!allowUserContact && ((na.displayName && isUserSide(na.displayName, ctx)) || (na.castName && isUserSide(na.castName, ctx)))) {
+            if (!allowUserContact && ((na.displayName && isUserSide(na.displayName, ctx, owner || ctx.name2)) || (na.castName && isUserSide(na.castName, ctx, owner || ctx.name2)))) {
                 console.warn('[Orrery] 已拦下叙事另一方越界注册SNS账号(续写):', na.displayName || na.castName);
                 continue;
             }
@@ -2898,7 +2946,7 @@ async function runBrowserMainGeneration(ctx, store, { worldKey, floorWindow, pro
         ? `[主人的所属] ${community.name}(${communityKindLabel(community.kind)}):${community.desc || ''}\n\n${community.worldBrief ? `[世界简报] ${community.worldBrief}\n\n` : ''}`
         : '';
     // 同 messenger/forum/sns 的点名警示,换成浏览器语境的措辞(检索视角而非注册身份)。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。不得出现以「${userSideName}」视角的检索;两人尚未相识时,连「${userSideName}」的名字都不许出现在检索词里。\n\n`
         : '';
@@ -2988,7 +3036,7 @@ async function runGalleryMainGeneration(ctx, store, { worldKey, floorWindow, pro
     // 同 messenger/forum/sns/browser 的点名警示,换成相册语境的措辞(任务书-M4 §三 caution 措辞)。
     // M7b §1.3(草案 7A):caution 接开关——allowUserContact 关着时是原来那句禁入镜的红线;开着说明
     // 两人已相识,换成 PROMPT_K 原则 5(镜头随关系阶段)的引子,让模型知道可以拍、按哪个阶段拍。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     let caution = '';
     if (userSideName && userSideName !== charName) {
         caution = allowUserContact
@@ -3050,7 +3098,7 @@ async function runMemoMainGeneration(ctx, store, { worldKey, floorWindow, profil
     const world = foldWorld(await store.getEntriesForWorld(worldKey));
     const charName = owner || ctx.name2 || '主角';
     // 同上,换成备忘录语境的措辞(任务书-M4 §三 caution 措辞)。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。两人尚未相识时,「${userSideName}」的名字绝不许出现在备忘里。\n\n`
         : '';
@@ -3147,7 +3195,7 @@ async function runShopMainGeneration(ctx, store, { worldKey, floorWindow, profil
     const world = foldWorld(await store.getEntriesForWorld(worldKey));
     const charName = owner || ctx.name2 || '主角';
     // 购物语境的措辞(任务书-M15 §三 caution 措辞):为对方买的、对方提过的东西同样算「与 TA 有关的痕迹」。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。两人尚未相识时,与 TA 有关的任何痕迹(为 TA 买的东西、TA 提过的东西)都绝不许出现在订单与购物车里。\n\n`
         : '';
@@ -3291,7 +3339,7 @@ async function runAlmanacMainGeneration(ctx, store, { worldKey, floorWindow, pro
     world.community = community; // 首次生成时是刚写入的新条目,folded world 还没见过它,手动同步一次
 
     // 门户/新闻两态共用同一句(两态都要挡叙事另一方越界,措辞不必分叉)。
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。条目与页面绝不许以「${userSideName}」的视角书写;TA 若不属于这个共同体、也不是公开人物,提到 TA 至多用模糊的关联写法(相手方、関係者那一挂),两人尚未相识时连名字都不许出现。\n\n`
         : '';
@@ -3409,7 +3457,7 @@ async function runAlmanacPageGeneration(ctx, store, { worldKey, itemId, floorWin
     const community = world.community; // 为 null 时 applyMode 按 portal 态兜底,所属行整段省略
     const section = world.sections.get(item.sectionId);
 
-    const userSideName = (ctx.name1 || '').trim();
+    const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。条目与页面绝不许以「${userSideName}」的视角书写;TA 若不属于这个共同体、也不是公开人物,提到 TA 至多用模糊的关联写法(相手方、関係者那一挂),两人尚未相识时连名字都不许出现。\n\n`
         : '';

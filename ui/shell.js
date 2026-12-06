@@ -77,7 +77,7 @@ function renderSetupHtml(defaultName) {
         <div class="or-setup">
             <div class="or-setup-badge">${ICON_APP_MESSENGER}</div>
             <div class="or-setup-title">这部手机属于谁?</div>
-            <div class="or-setup-note">单人卡填角色名;世界观卡(多人)填你想围观的那个人。<br>联系人、聊天、一切余波,都将从这个人的视角长出来。</div>
+            <div class="or-setup-note">单人卡填角色名;世界观卡(多人)填你想围观的那个人;<br>也可以填 user 的名字——那就是你自己的手机。<br>联系人、聊天、一切余波,都将从这个人的视角长出来。</div>
             <div class="or-field or-setup-field"><label>主人的名字</label><input type="text" data-setup-name value="${escapeHtml(defaultName)}" spellcheck="false"></div>
             <button class="or-pill-btn" data-action="confirm-setup">就是这个人</button>
             <div class="or-setup-warn">一经设定不可更改。想换人,只能在设置里抹掉这部手机、一切重来。</div>
@@ -189,7 +189,7 @@ function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoC
                     <span class="or-row-label">允许「叙事另一方」登场</span>
                     <button class="or-switch ${s.allowUserContact ? 'on' : ''}" data-action="toggle-field" data-field="allowUserContact"></button>
                 </div>
-                <div class="or-row-note">默认拦下 user 侧越界混入通讯录/群聊/论坛小号。剧情里两人真正相识、交换过联系方式之后再打开。</div>
+                <div class="or-row-note">默认拦下叙事另一方越界混入通讯录/群聊/论坛小号——通常是 user;主人填的是 user 的名字时,另一方就是角色卡上的人物。剧情里两人真正相识、交换过联系方式之后再打开。</div>
             </div>
             <div class="or-row with-note">
                 <div class="or-row-main">

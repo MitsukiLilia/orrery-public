@@ -305,10 +305,26 @@
     // 论坛用:字段名是 body 不是 text,单独给一个,别复用 withZh 撞错字段名。
     function withZhBody(body) { return langIsJaZh() ? { body, zh: `（中译）${body}` } : { body }; }
 
+    // v0.28.0 正文落档:置 true 时愛子线程队首多两条 fromStory(一条原句、一条带空白差异的同文),
+    // 专供「二刷不重复落档 / 批内同文去重 / 标记入账」断言用。
+    let fixtureAStory = false;
+    // 主人=user:置 true 时多一个线程,新建联系人的名字就是卡面人物(ctx.name2 现取),专供「换边后的硬防线」断言。
+    let fixtureAOtherSide = false;
+    let capturedAUserContent = null;
     function buildFixtureA() {
+        const story = fixtureAStory ? [
+            { sender: 'c_aiko', ...withZh('明天的小测别忘了带计算器'), delayMin: 0, read: true, fromStory: true },
+            { sender: 'c_aiko', ...withZh('明天的小测 别忘了带计算器'), delayMin: 0, read: true, fromStory: true },
+        ] : [];
+        const otherSide = fixtureAOtherSide ? [
+            { threadId: 'c_card', newContact: { contactId: 'c_card', name: ctx.name2, relation: '越界テスト' },
+              messages: [{ sender: 'c_card', ...withZh('在吗'), delayMin: 0, read: true }] },
+        ] : [];
         return { worldTime: '2026-08-10 22:15', nowPlaying: { title: '夜行バス' }, threads: [
+            ...otherSide,
             { threadId: 'c_aiko', newContact: { contactId: 'c_aiko', name: '愛子', relation: '高中同班同学' },
               messages: [
+                  ...story,
                   { sender: 'me', ...withZh('到家了'), delayMin: 0, read: true },
                   { sender: 'c_aiko', ...withZh('辛苦啦，早点休息'), delayMin: 12, read: false },
               ] },
@@ -921,6 +937,7 @@
             const body = buildFixtureR(userContent);
             return fence ? wrapFenced(body) : JSON.stringify(body);
         }
+        capturedAUserContent = userContent;
         const body = buildFixtureA();
         return fence ? wrapFenced(body) : JSON.stringify(body);
     }
@@ -2068,6 +2085,79 @@
         return out;
     }
 
+    async function assertStoryMessages() {
+        const wk = `__story_assert_${Date.now()}`;
+        await store.setOwner(wk, 'テスト主人');
+        const opts = { worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
+            owner: 'テスト主人', language: 'ja', allowUserContact: false, excludeTags: '' };
+        let r1, r2;
+        fixtureAStory = true;
+        try {
+            r1 = await generator.generateMore(ctx, store, opts);
+            r2 = await generator.generateMore(ctx, store, opts); // 二刷:同一段正文,模型又把同一句落档一遍
+        } finally { fixtureAStory = false; }
+        const folded = foldWorld(await store.getEntriesForWorld(wk));
+        const msgs = folded.threads.get('c_aiko')?.messages || [];
+        const story = msgs.filter(m => m.text.replace(/\s+/g, '') === '明天的小测别忘了带计算器');
+        const out = [
+            ['两次生成都成功', !!r1?.ok && !!r2?.ok],
+            ['落档消息批内同文只收一条、二刷不重复', story.length === 1],
+            ['落档消息带 fromStory 标记', story[0]?.fromStory === true],
+            ['落档消息排在本批最前', msgs[0]?.text === '明天的小测别忘了带计算器'],
+            ['普通余波不受去重影响(二刷照常入账)', msgs.filter(m => m.text === '到家了').length === 2],
+            ['普通余波不带 fromStory', msgs.filter(m => m.text === '到家了').every(m => !m.fromStory)],
+            ['PROMPT_A 有原则 13 正文落档', generator.PROMPT_A.includes('13. 📱正文里的手机往来是记录') && generator.PROMPT_A.includes('见原则 13')],
+            ['PROMPT_A 不撞续写/通讯录路由词', !generator.PROMPT_A.includes('续写') && !generator.PROMPT_A.includes('手机通讯录')],
+            ['PROMPT_B/B_GROUP 有落档例外', generator.PROMPT_B.includes('fromStory') && generator.PROMPT_B_GROUP.includes('fromStory')],
+        ];
+        await store.wipeWorld(wk);
+        return out;
+    }
+
+    async function assertOwnerIsUser() {
+        const userName = ctx.name1, cardName = ctx.name2;
+        const savedPus = ctx.powerUserSettings, savedDesc = characters[0].description;
+        ctx.powerUserSettings = { persona_description: '【测试 OC 的人设】' };
+        characters[0].description = '【卡面人物的人设】';
+        const out = [];
+        try {
+            out.push(['ownerIsUser:主人名=user 名才算', generator.ownerIsUser(ctx, userName) && !generator.ownerIsUser(ctx, cardName)]);
+            out.push(['otherSideName 换边:主人=user→卡面人物;常态→user', generator.otherSideName(ctx, userName) === cardName && generator.otherSideName(ctx, cardName) === userName]);
+            const flipped = await generator.buildCastReference(ctx, [], userName);
+            out.push(['主人=user:persona 进材料且标「手机主人」、排第一节', flipped.includes(`◆ 手机主人「${userName}」的设定:\n【测试 OC 的人设】`) && flipped.indexOf('【测试 OC 的人设】') < flipped.indexOf('【卡面人物的人设】')]);
+            out.push(['主人=user:卡面人物标「叙事另一方,不是手机主人」', flipped.includes(`◆ 主线人物「${cardName}」的设定——TA 是叙事另一方`)]);
+            out.push(['主人=user:不再把 user 标成叙事另一方', !flipped.includes(`「${userName}」是叙事另一方`)]);
+            const normal = await generator.buildCastReference(ctx, [], cardName);
+            out.push(['常态(主人=卡面人物)材料不变', normal.includes(`◆ 手机主人「${cardName}」的设定:`) && normal.includes(`◆ 「${userName}」是叙事另一方(user)`)]);
+
+            const run = async (allow) => {
+                const wk = `__owner_user_${allow}_${Date.now()}`;
+                await store.setOwner(wk, userName);
+                fixtureAOtherSide = true; capturedAUserContent = null;
+                let r;
+                try {
+                    r = await generator.generateMore(ctx, store, { worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
+                        owner: userName, language: 'ja', allowUserContact: allow, excludeTags: '' });
+                } finally { fixtureAOtherSide = false; }
+                const folded = foldWorld(await store.getEntriesForWorld(wk));
+                const uc = capturedAUserContent || '';
+                await store.wipeWorld(wk);
+                return { r, folded, uc };
+            };
+            const off = await run(false);
+            out.push(['主人=user 生成成功', !!off.r?.ok]);
+            out.push(['点名警示换成卡面人物', off.uc.includes(`「${cardName}」是叙事的另一方`) && !off.uc.includes(`「${userName}」是叙事的另一方`)]);
+            out.push(['开关关着:卡面人物进通讯录被拦下', !off.folded.contacts.has('c_card')]);
+            out.push(['开关关着:其他联系人照常落账', off.folded.contacts.has('c_aiko')]);
+            const on = await run(true);
+            out.push(['开关打开:卡面人物放行', on.folded.contacts.has('c_card')]);
+        } finally {
+            ctx.powerUserSettings = savedPus;
+            if (savedDesc === undefined) delete characters[0].description; else characters[0].description = savedDesc;
+        }
+        return out;
+    }
+
     async function runM14Assertions() {
         const out = document.getElementById('m14AssertResult');
         out.textContent = '运行中…';
@@ -2082,6 +2172,8 @@
             ['6. 契约与路由', assertPromptContracts()],
             ['7. 界面词跟随语言档', assertChromeFollowsLanguage()],
             ['8. v0.25.1 表裏隔离/草稿温度/消息铺开', await assertV0251()],
+            ['9. v0.28.0 正文里的手机往来落档', await assertStoryMessages()],
+            ['10. v0.28.0 主人=user 换边', await assertOwnerIsUser()],
         ];
         let allPass = true;
         const lines = [];
