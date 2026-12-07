@@ -129,6 +129,7 @@ export async function forkWorld(fromKey, toKey, tip) {
     if (meta.seenBaseline) newMeta.seenBaseline = meta.seenBaseline;
     if (meta.starred && typeof meta.starred === 'object') newMeta.starred = { ...meta.starred };
     if (meta.forumScene?.scene) newMeta.forumScene = { ...meta.forumScene }; // 用户亲手填的设置,同主人一样跟着分支走
+    if (typeof meta.romance === 'boolean') newMeta.romance = meta.romance; // 同上
     await writeMeta(newMeta);
     return { copied: entries.length, skipped: false };
 }
@@ -541,6 +542,24 @@ export async function setOwner(worldKey, name) {
     const meta = await readMeta(worldKey);
     if (meta.owner) return; // 不可更改——静默拒绝二次设定
     meta.owner = String(name).trim();
+    if (typeof meta.romance !== 'boolean') meta.romance = false; // 新手机认主即落默认档(关);此前已选过的不覆盖
+    await writeMeta(meta);
+}
+
+/**
+ * 恋爱线开关(按世界):true=开 / false=关 / undefined=旧手机还没选过(界面层第一次生成前会问一次)。
+ * 放 meta 不放账本:同论坛场景,它是设置不是余波,回滚/反悔都不带走。
+ */
+export async function getRomance(worldKey) {
+    if (!worldKey) return undefined;
+    const v = (await readMeta(worldKey)).romance;
+    return typeof v === 'boolean' ? v : undefined;
+}
+
+export async function setRomance(worldKey, on) {
+    if (!worldKey) return;
+    const meta = await readMeta(worldKey);
+    meta.romance = !!on;
     await writeMeta(meta);
 }
 
