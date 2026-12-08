@@ -112,22 +112,13 @@ export function monogramFor(name) {
 export const GALLERY_TONES = ['sky', 'night', 'sunset', 'green', 'blossom', 'food', 'sea', 'indoor', 'street', 'white', 'dark', 'screen'];
 
 /**
- * 住民短 ID(匿名板文化,同一住民永远同 ID):residentId 哈希后取 4 位十六进制,UI 显示 `handle #xxxx`。
- * 只是展示用的短哈希,不是身份密钥——碰撞不影响功能,只影响观感,概率也低到可以不管。
- */
-export function shortIdFor(residentId) {
-    return (hashStr(String(residentId)) % 0x10000).toString(16).padStart(4, '0');
-}
-
-/**
  * 匿名住民短 ID(M7a 次抛匿名):同一帖里同一个 key 永远同一个 ID(可以回来接话),
- * 跨帖天然不同(key 混进了 threadId 一起哈希)——同 shortIdFor 的哈希哲学,只是取位更长、
- * 输出 base36(匿名板文化里 6 位数字/字母混编的「ID:xxxxxx」更常见)。纯展示用,不是身份密钥。
+ * 跨帖天然不同(key 混进了 threadId 一起哈希),输出 base36(匿名板文化里 6 位数字/字母混编的「ID:xxxxxx」更常见)。纯展示用,不是身份密钥。
  */
 export function anonIdFor(threadId, key) {
     // hashStr 是 djb2:相邻的 key(a1/a2)只差最后一次乘加,输出也只差一点,展示出来就是 dpt5lw/dpt5lx
     // 这种连号——匿名板的 ID 该像随机串。补一段 murmur3 式的末端搅拌(移位异或+奇数乘)把低位差异
-    // 打散到整个 32 位,shortIdFor 不动(4 位十六进制的连号肉眼不明显,且改了会让旧住民 ID 全变)。
+    // 打散到整个 32 位。
     let h = hashStr(`${threadId}|${key}`) >>> 0;
     h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0;
     h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0;
@@ -179,26 +170,22 @@ export function applyShopEntry(target, e) {
 }
 
 /**
- * 账本 fold 成世界状态:{ contacts, groups, threads, worldNow, boards, residents, forumThreads, forumNow,
+ * 账本 fold 成世界状态:{ contacts, groups, threads, worldNow, forumThreads, forumAliases, forumNow,
  *   snsAccounts, tweets, snsNow, searches, visits, browserNow, worldClock }。
  * groups: groupId -> group payload(+sourceFloor/ts),同 contacts 一样后写覆盖。M14 通讯录登记向
  *   已有 groupId 补成员时,同 groupId 后写覆盖=补员后的整份成员表(合并去重后的完整 members,不是
  *   增量),fold 侧逻辑零改动。
  * threads: threadId -> { threadId, kind:'dm'|'group', contactId?, group?, messages:[], summaries:[], unread, lastMessage }
  * dm 的 threadId===contactId;群聊的 threadId===groupId,成员内联在 group.members(不必是通讯录好友)。
- * forumThreads: threadId -> { threadId, side:'omote'|'ura', boardId?, title, authorId?, anon?, body, zh?,
- *   worldTime, replies:[](按 worldTime 升序,每条同样 authorId?/anon? 二选一), replyCount, lastActiveTs,
- *   myDraft? } —— 论坛自己的账,不碰 threads/worldNow(两个 app 的水互不相扰,水位重构的初衷)。
- *   authorId=固定住民(residents 表里能查到);anon={key,name}=次抛匿名(M7a §1.1),UI 用
- *   anonIdFor(threadId, key) 现算展示 ID,不落表。side(M12):payload 带 side:'ura' 才是裏サイト帖,
- *   没有 boardId、也没有固定住民(anon 恒真);其余(缺省)就是表板帖,fold 收尾统一归一成
- *   'omote'(见下方 forumNow 循环),UI/生成层从此不必再判 undefined。myDraft 一旦在 replies 里
- *   发现 fromDraftId 与之相符的一楼(草稿已发出),fold 收尾时置 null(见下方 forumNow 循环)。
- * residents: residentId -> resident payload(+sourceFloor/ts),同 accountId 一样后写覆盖。M13 表板実名制
- *   起形状是 { residentId, displayName, affiliation, kind:'member'|'guest', invitedBy?(仅 guest:招待
- *   TA 的成员 residentId), handle(=displayName,兼容 resolveByHandle/digestAuthorTag/旧渲染), persona,
- *   castName(真身;必填) }——payload 整份 spread(见下方 resident 分支),新增字段零改动即可落地。
- *   旧世界没有 displayName 的老住民原样保留在表里(handle 走旧值),不迁移、不强改历史数据。
+ * forumThreads: threadId -> { threadId, side:'ura', title, anon, body, zh?, worldTime, replies:[](按
+ *   worldTime 升序,每条带 anon), replyCount, lastActiveTs, myDraft? } —— 论坛自己的账,不碰
+ *   threads/worldNow(两个 app 的水互不相扰,水位重构的初衷)。M16 起论坛只有一块匿名板:
+ *   anon={key,name}=次抛匿名(M7a §1.1),UI 用 anonIdFor(threadId, key) 现算展示 ID,不落表。
+ *   账本里 M16 之前的实名表板数据(type 为 board/resident 的条目、payload 不带 side:'ura' 的帖、带
+ *   authorId 的楼)折叠时一律跳过,不迁移(见下方 forumNow 循环)。myDraft 是主人写了又删的草稿,
+ *   永远发不出去。
+ * forumAliases: who -> { who, alias, former:[旧外号,先旧后新] }(type='forum_alias',同一个 who 后写
+ *   覆盖,旧外号留在 former)。只给生成层拼[外号表]用,UI 不读。
  * snsAccounts: accountId -> sns_account payload(同 accountId 重发即覆盖——entries 已按 ts 升序 fold,Map.set
  *   天然「后写赢」,同 contacts 先例,不需要额外的"已存在就跳过"判断)。
  * tweets: tweetId -> { tweetId, accountId, body, zh?, worldTime, likes, retweets, retweetOf?, replies:[](按
@@ -232,9 +219,8 @@ export function foldWorld(entries) {
     const contacts = new Map();
     const groups = new Map();
     const threads = new Map();
-    const boards = new Map();
-    const residents = new Map();
     const forumThreads = new Map();
+    const forumAliases = new Map();  // M16 外号表:who -> { who, alias, former }
     const snsAccounts = new Map();
     const tweets = new Map();
     const searches = new Map();
@@ -289,19 +275,25 @@ export function foldWorld(entries) {
         } else if (e.type === 'summary') {
             const t = ensureThread(e.payload.threadId);
             t.summaries.push({ ...e.payload, id: e.id, ts: e.ts });
-        } else if (e.type === 'board') {
-            boards.set(e.payload.boardId, { ...e.payload, sourceFloor: e.sourceFloor, ts: e.ts });
-        } else if (e.type === 'resident') {
-            residents.set(e.payload.residentId, { ...e.payload, sourceFloor: e.sourceFloor, ts: e.ts });
+        } else if (e.type === 'board' || e.type === 'resident') {
+            // M16 之前实名表板的板块与住民:论坛只剩匿名板,这两类旧条目不再折叠。
+        } else if (e.type === 'forum_alias') {
+            const who = String(e.payload.who || ''), alias = String(e.payload.alias || '');
+            if (who && alias) {
+                const cur = forumAliases.get(who);
+                if (!cur) forumAliases.set(who, { who, alias, former: [] });
+                else if (cur.alias !== alias) forumAliases.set(who, { who, alias, former: [...cur.former.filter(x => x !== alias), cur.alias] });
+            }
         } else if (e.type === 'forum_thread') {
             const t = ensureForumThread(e.payload.threadId);
             Object.assign(t, e.payload, { id: e.id, sourceFloor: e.sourceFloor, ts: e.ts });
         } else if (e.type === 'forum_reply') {
+            if (e.payload.authorId) continue; // M16 之前的实名楼(含误挂在匿名帖下的),一律跳过
             const t = ensureForumThread(e.payload.threadId);
             t.replies.push({ ...e.payload, id: e.id, sourceFloor: e.sourceFloor, ts: e.ts });
         } else if (e.type === 'forum_draft') {
             // 主角写了又删的回复草稿(task-006):挂在帖上,后写覆盖=同帖只留最新;
-            // 不参与 lastActiveTs/forumNow(它不是论坛活动,是主角屏幕上的私密痕迹)
+            // 不参与 lastActiveTs/forumNow(它不是论坛活动,是主角屏幕上的私密痕迹)。永远发不出去。
             const t = ensureForumThread(e.payload.threadId);
             t.myDraft = { ...e.payload, id: e.id, sourceFloor: e.sourceFloor, ts: e.ts };
         } else if (e.type === 'sns_account') {
@@ -393,23 +385,14 @@ export function foldWorld(entries) {
 
     let forumNow = 0;
     for (const t of forumThreads.values()) {
-        // M12:裏サイト(side:'ura')与表板——forum_thread 的 payload 带 side 就已经在上面的
-        // Object.assign(e.payload)里写上了 t.side;这里补一次归一,把「没有 side」(表板旧世界、
-        // 或帖壳还没等到 forum_thread 到达)一律钳成 'omote',UI/生成层从此不必再判 undefined。
-        t.side = t.side === 'ura' ? 'ura' : 'omote';
-        // v0.25.1:裏帖只有名無し——v0.25.0 以前表板刷新会把実名楼误挂到裏帖底下(digest 没滤裏帖),
-        // 账本里的旧脏楼在这里折掉,不必迁移、不必用户逐条反悔。
-        if (t.side === 'ura') t.replies = t.replies.filter(r => !r.authorId);
+        // M16:论坛只有匿名板。payload 不带 side:'ura' 的是旧的实名表板帖,连同只挂着旧回复/旧草稿、
+        // 等不到帖子本体的空壳一起从结果里拿掉——界面、材料、红点、世界钟都不再看见它们。
+        if (t.side !== 'ura') { forumThreads.delete(t.threadId); continue; }
         t.replies.sort((a, b) => (a.worldTime || a.ts) - (b.worldTime || b.ts));
         t.replyCount = t.replies.length;
         const times = [t.worldTime, ...t.replies.map(r => r.worldTime)].filter(Number.isFinite);
         t.lastActiveTs = times.length ? Math.max(...times) : 0;
         if (t.title) forumNow = Math.max(forumNow, t.lastActiveTs); // 帖子壳(无 title)是悬空回复,不计入时钟
-        // 草稿发出(M7a §1.2):发出那一刻新写的 forum_reply 带 fromDraftId 指回被发出的草稿——
-        // 一旦这一楼真的出现在 replies 里,输入框里的「未发送草稿」就该消失。反悔删掉那一楼
-        // (deleteThreadFrom 按 ts)会让这个条件自然失效,草稿原样躺在账本里,下次 fold 自动回到输入框,
-        // 不需要专门的"恢复草稿"逻辑——同 memo_edit 回滚即还原的哲学。
-        if (t.myDraft && t.replies.some(r => r.fromDraftId === t.myDraft.draftId)) t.myDraft = null;
     }
 
     let snsNow = 0;
@@ -473,7 +456,7 @@ export function foldWorld(entries) {
 
     return {
         contacts, groups, threads, worldNow: worldNow || null,
-        boards, residents, forumThreads, forumNow: forumNow || null,
+        forumThreads, forumAliases, forumNow: forumNow || null,
         snsAccounts, tweets, snsNow: snsNow || null,
         searches, visits, browserNow: browserNow || null, snapshots, snsSuggest,
         photos, galleryNow: galleryNow || null,

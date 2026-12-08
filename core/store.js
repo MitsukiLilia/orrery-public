@@ -129,6 +129,7 @@ export async function forkWorld(fromKey, toKey, tip) {
     if (meta.seenBaseline) newMeta.seenBaseline = meta.seenBaseline;
     if (meta.starred && typeof meta.starred === 'object') newMeta.starred = { ...meta.starred };
     if (meta.forumScene?.scene) newMeta.forumScene = { ...meta.forumScene }; // 用户亲手填的设置,同主人一样跟着分支走
+    if (meta.forumStage?.name) newMeta.forumStage = { ...meta.forumStage }; // 推断出的舞台按世界缓存,分支沿用,不重推
     if (typeof meta.romance === 'boolean') newMeta.romance = meta.romance; // 同上
     await writeMeta(newMeta);
     return { copied: entries.length, skipped: false };
@@ -423,9 +424,8 @@ export async function deleteAlmanacFrom(worldKey, fromWorldTime) {
 }
 
 /**
- * M5 改組:清空该世界论坛的全部内容(board/resident/forum_thread/forum_reply/forum_draft,
- * 全部 app==='forum')+ community(所属,app==='world' type==='community')。旧世界不保留——
- * 一次性抹掉,下次「刷新」按主人的所属重新初始化(任务书-M5 §1.3)。
+ * M5 改組:清空该世界论坛的全部内容(全部 app==='forum' 的条目)+ community(所属,app==='world'
+ * type==='community')+ 缓存的舞台推断。旧世界不保留——一次性抹掉,下次「刷新」重新初始化(任务书-M5 §1.3)。
  * 比 wipeWorld 窄一圈:只清论坛+所属,messenger/sns/browser/gallery/memo/shop 与主人设定原样保留。
  */
 export async function deleteForumAll(worldKey) {
@@ -446,16 +446,14 @@ export async function deleteForumAll(worldKey) {
         tx.oncomplete = resolve;
         tx.onerror = () => reject(tx.error);
     });
-    // 论坛水位清零,下一次刷新按「首次」跑(同 pendingOrRegrow 对空水位的处理)。
-    // 裏サイト同属 app==='forum',上面的游标已经把它的帖子/回复一并清空,水位也要跟着复位——
-    // 否则改組后裏板的水位还停在旧账本的楼层上,下次「刷新」会被 pendingOrRegrow 误判成「无新楼层」。
-    await setWatermark(worldKey, 'forum', -1);
+    // 论坛水位清零,下一次刷新按「首次」跑(同 pendingOrRegrow 对空水位的处理)。论坛只用 forumUra 这一个水位。
     await setWatermark(worldKey, 'forumUra', -1);
     // 清论坛的 seen/star 键:Asterism 星图里的论坛来源卡片随之消失——如实显示消失,同反悔语义。
     // 前缀硬编码而不 import world.js 的 seenKeyForForumThread/starKeyForForumThread('forum:'/'ft:')——
     // store.js 本来就不认业务语义(见文件头注),两处前缀改名要记得一起改,同其余 store 函数的先例。
     const meta = await readMeta(worldKey);
     let touched = false;
+    if (meta.forumStage) { delete meta.forumStage; touched = true; }
     if (meta.seen && typeof meta.seen === 'object') {
         for (const key of Object.keys(meta.seen)) {
             if (key.startsWith('forum:')) { delete meta.seen[key]; touched = true; }
@@ -470,17 +468,14 @@ export async function deleteForumAll(worldKey) {
 }
 
 /**
- * M13(任务书-M13 §2.4)「论坛重来」:清空表板与裏サイト的帖子、回复、草稿、名册与板块
- * (type ∈ forum_thread/forum_reply/forum_draft/resident/board),保留所属(community)——
- * 比 deleteForumAll 窄一圈:那个连所属也一起清、要重新推断所属,这个把「这是哪个共同体」
- * 留着,只清「架子里发生过的事」,不必重新烧一次所属推断。
- * M14(任务书-M14 §2.5):板块(board)从「保留」改成「一起清」——表板改版后旧板块名
- * (連絡系那一挂)与新规矩(生活板)不合,重来时一起清,下次「刷新」按新规矩重建板块。
+ * 「论坛重来」:清空论坛的帖子、回复、草稿与外号表(连同账本里 M16 之前实名表板留下的住民与板块条目),
+ * 并清掉缓存的舞台推断(meta.forumStage 与 forumScene.community)——下次「刷新」重新推一次舞台。
+ * 用户填的场景文字(forumScene.scene)保留;主人的日常所属(community 条目)不动,门户等照旧用它。
  */
 export async function deleteForumThreadsOnly(worldKey) {
     if (!worldKey) return;
     rollbackEpoch++; // 同其他删除:生成中途被清空,整批作废
-    const CLEAR_TYPES = new Set(['forum_thread', 'forum_reply', 'forum_draft', 'resident', 'board']);
+    const CLEAR_TYPES = new Set(['forum_thread', 'forum_reply', 'forum_draft', 'forum_alias', 'resident', 'board']);
     const db = await openDB();
     await new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_LEDGER, 'readwrite');
@@ -496,12 +491,13 @@ export async function deleteForumThreadsOnly(worldKey) {
         tx.oncomplete = resolve;
         tx.onerror = () => reject(tx.error);
     });
-    // 水位复位,写法照 deleteForumAll——表裏两个水位都要归零,下次「刷新」都按「首次」跑。
-    await setWatermark(worldKey, 'forum', -1);
+    // 水位复位,写法照 deleteForumAll——下次「刷新」按「首次」跑。
     await setWatermark(worldKey, 'forumUra', -1);
     // 清 seen/star 键,写法照 deleteForumAll(帖子都没了,旧键留着也只是死数据)。
     const meta = await readMeta(worldKey);
     let touched = false;
+    if (meta.forumStage) { delete meta.forumStage; touched = true; }
+    if (meta.forumScene?.community) { meta.forumScene = { scene: meta.forumScene.scene, community: null }; touched = true; }
     if (meta.seen && typeof meta.seen === 'object') {
         for (const key of Object.keys(meta.seen)) {
             if (key.startsWith('forum:')) { delete meta.seen[key]; touched = true; }
@@ -564,7 +560,7 @@ export async function setRomance(worldKey, on) {
 }
 
 /**
- * 论坛场景(用户在设置里亲手指定):{ scene, community } 或 null。只管论坛表裏两板——门户/浏览器
+ * 论坛场景(用户在设置里亲手指定):{ scene, community } 或 null。只管论坛——门户/浏览器
  * 继续用自动推断的所属。放 meta 不放账本:它是设置不是余波,回滚/反悔都不该把它带走(同主人)。
  * community 是按 scene 推断出的所属对象,第一次论坛刷新时补上;scene 改了就清空等重推。
  */
@@ -594,6 +590,26 @@ export async function setForumSceneCommunity(worldKey, scene, community) {
     return true;
 }
 
+/**
+ * 论坛的舞台(没填论坛场景时从正文推断出的那一个):舞台对象(所属的形状 + scope)或 null。
+ * 写法照 forumScene.community:推断结果按世界缓存在 meta,不进账本;用户填了场景则以场景为准,这里不再读。
+ */
+export async function getForumStage(worldKey) {
+    if (!worldKey) return null;
+    const st = (await readMeta(worldKey)).forumStage;
+    return st?.name ? st : null;
+}
+
+/** 落下推断出的舞台;推断期间用户填了论坛场景就不落(以场景为准)。 */
+export async function setForumStage(worldKey, stage) {
+    if (!worldKey) return false;
+    const meta = await readMeta(worldKey);
+    if (meta.forumScene?.scene) return false;
+    meta.forumStage = stage;
+    await writeMeta(meta);
+    return true;
+}
+
 async function writeMeta(meta) {
     await withStore(STORE_META, 'readwrite', store => store.put(meta));
 }
@@ -601,8 +617,8 @@ async function writeMeta(meta) {
 // 水位归一化:新格式({ messenger, forum, sns })直接用;旧格式(单一 lastProcessedFloor,M0 遗留)
 // 一次性搬进 watermarks.messenger,forum/sns 从 -1 起(旧数据里论坛/SNS 这回事根本不存在)。
 // 旧 pendingFloors 字段直接丢弃——M1 已废除该机制,pending 完全靠水位推导(见 generator.js)。
-// M12:forumUra 是裏サイト自己的水位(与表板的 forum 各存各的,同 messenger/forum 分家的先例)——
-// 用户没开始用裏之前这个键永远是 -1,不会让悬浮球角标常亮(见 ui/shell.js 网格红点的 hasUra 判据)。
+// 论坛只用 forumUra 这一个水位(M12 起匿名板一直用它;M16 撤掉实名表板后 forum 键不再读写,
+// 只为旧 meta 的形状留着默认值)。
 function normalizeWatermarks(meta) {
     if (meta.watermarks && typeof meta.watermarks === 'object') {
         return { messenger: -1, forum: -1, forumUra: -1, sns: -1, browser: -1, gallery: -1, memo: -1, shop: -1, almanac: -1, ...meta.watermarks };
@@ -614,7 +630,7 @@ function normalizeWatermarks(meta) {
 /**
  * 某 app 已处理水位,默认 -1。有它,pending 就不只靠事件累积——装插件前的旧楼层(冷启动)和
  * 流式丢事件的楼层都能靠「水位 < 最新楼层」推导出来,红点和刷新不再依赖事件必达。
- * 两个 app(messenger/forum)各存各的,互不清对方的水——这就是 M1 水位重构要解决的问题。
+ * 各 app 各存各的,互不清对方的水——这就是 M1 水位重构要解决的问题。
  */
 export async function getWatermark(worldKey, app) {
     if (!worldKey) return -1;

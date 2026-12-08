@@ -111,14 +111,14 @@
             <label class="mock-label"><input type="checkbox" id="fxBroken"> 模拟解析失败(两次都返回垃圾文本)</label><br>
             <label class="mock-label"><input type="checkbox" id="fxEmptyB"> 续聊/盖楼返回空 messages/replies(测试「暂无新动静」)</label><br>
             <p class="note" style="margin:8px 0 0;">
-                fixture 按 systemPrompt 内容自动路由(SNS/论坛/裏サイト的续写档都排在「续写」检查之前,因为
-                PROMPT_G/G2/I 本身也含「续写」二字;M11 门户条目页面排在门户主生成之前,因为两条门户提示词都含「门户」):
+                fixture 按 systemPrompt 内容自动路由(SNS/论坛的续写档都排在「续写」检查之前,因为
+                PROMPT_G2/I 本身也含「续写」二字;M11 门户条目页面排在门户主生成之前,因为两条门户提示词都含「门户」):
                 含「压缩成 5 行以内」→摘要(C)/含「登录中的 SNS」→SNS 主生成(H,首刷/二刷两版按账本是否已有账号自动切换)/
-                含「围观这条推文」→SNS 回复续写(I)/含「判断主角」→所属コミュニティ推断(O,论坛/浏览器/门户
-                生成前都会先调它一次,一世界只推一次、结果永久缓存)/含「手机里的内部掲示板」→论坛主生成(F)/
-                含「请推演裏サイト上自然会出现的新动静」→裏サイト主生成(F2,M12)/
-                含「裏サイト上这个帖子的后续」→裏サイト盖楼(G2,M12,必须排在下面 G 与「续写」之前)/
-                含「内部掲示板上这个帖子的后续」→论坛盖楼(G)/
+                含「围观这条推文」→SNS 回复续写(I)/含「判断主角」→所属コミュニティ推断(O,浏览器/门户
+                生成前都会先调它一次,一世界只推一次、结果永久缓存;论坛的舞台推断与论坛场景推断也走这条,
+                靠 userContent 里追加的那段说明区分)/
+                含「手机里常看的匿名掲示板」→论坛主生成(F2)/
+                含「匿名掲示板上这个帖子的后续」→论坛盖楼(G2,必须排在「续写」之前)/
                 含「浏览器「Astrolabe」」→浏览器主生成(J,没有续写入口,只有这一条)/
                 含「手机里的相册」→相册主生成(K,没有续写入口,只有这一条)/
                 含「购物 app「Libra」」→购物主生成(S,M15,没有续写入口;首刷/二刷两版按【Libra 当前状态】是否报「Libra 还是空的」自动切换;PROMPT_S 不含续写/手机通讯录等既有路由词,路由放在相册之前);
@@ -148,19 +148,19 @@
         </fieldset>
 
         <fieldset>
-            <legend>6. M12 断言:裏サイト(照任务书-M12 §7 的六条对应,纯渲染用真实模块函数、涉生成/账本的用真实 IndexedDB 加临时 worldKey 跑完即清)</legend>
+            <legend>6. M12 断言:论坛匿名板(M16 改写:主生成/盖楼/材料/舞台两档/外号表/舞台推断;纯渲染用真实模块函数、涉生成/账本的用真实 IndexedDB 加临时 worldKey 跑完即清)</legend>
             <button class="mock-btn" id="runM12AssertBtn">运行全部断言</button>
             <div id="m12AssertResult">(未运行)</div>
         </fieldset>
 
         <fieldset>
-            <legend>7. M13 断言:表板実名制(照任务书-M13 §5 的七条对应,涉生成/账本的用真实 IndexedDB 加临时 worldKey 跑完即清)</legend>
+            <legend>7. M13 断言:旧实名数据不再出现 + 论坛重来(M16 改写,涉账本的用真实 IndexedDB 加临时 worldKey 跑完即清)</legend>
             <button class="mock-btn" id="runM13AssertBtn">运行全部断言</button>
             <div id="m13AssertResult">(未运行)</div>
         </fieldset>
 
         <fieldset>
-            <legend>8. M14 断言:通讯录与生活板(照任务书-M14 §6 的六组对应,涉生成/账本的用真实 IndexedDB 加临时 worldKey 跑完即清)</legend>
+            <legend>8. M14 断言:通讯录与论坛点单(照任务书-M14 §6 的六组对应,涉生成/账本的用真实 IndexedDB 加临时 worldKey 跑完即清)</legend>
             <button class="mock-btn" id="runM14AssertBtn">运行全部断言</button>
             <div id="m14AssertResult">(未运行)</div>
         </fieldset>
@@ -218,7 +218,7 @@
     // ── mock 最小酒馆环境:先于 index.js 执行(同为 module script,按文档顺序保证)。 ──
     import * as store from '../core/store.js';
     import * as generator from '../core/generator.js';
-    import { computeWorldKey, inheritedWorldKey, foldWorld, hasUnseenInApp, seenKeyForAlmanac, latestTsOfAlmanac, shortIdFor, latestTsOfShop, seenKeyForShop } from '../core/world.js';
+    import { computeWorldKey, inheritedWorldKey, foldWorld, hasUnseenInApp, seenKeyForAlmanac, latestTsOfAlmanac, latestTsOfShop, seenKeyForShop } from '../core/world.js';
     import { sanitizeSnapshotHtml } from '../apps/browser/app.js';
     import { renderForumListHtml, renderForumThreadHtml, authorLabel } from '../apps/forum/app.js';
     import { chrome, setChromeLanguage } from '../ui/chrome.js';
@@ -297,7 +297,7 @@
         mockChatMetadata = { ...metadata };
     }
 
-    // ── LLM fixture:按 systemPrompt 内容分流到 A/B/C/F/G 五套返回,受面板开关控制 ──
+    // ── LLM fixture:按 systemPrompt 内容分流到各套返回,受面板开关控制 ──
     // 语言开关读同一份 ctx.extensionSettings(手机「设置」页与这里是同一个对象引用),
     // ja_zh 档时给消息/帖子/回复挂 zh 字段,模拟"模型确实照 {{LANG_RULE}} 输出译文"。
     function langIsJaZh() { const l = ctx.extensionSettings?.orrery?.language; return l === 'ja_zh' || l === 'en_zh'; }
@@ -395,6 +395,19 @@
     // 此前一直悄悄落到最后的默认档(buildFixtureA,没有 name 字段),ensureCommunity 每次都拿到
     // community_failed,论坛主生成在这套 harness 里从未真正跑通过。这次一并补上。
     // M7b §3:补 worldBrief(草案 5A)——缺它 ensureCommunity 就判定为旧条目,每次都重推。
+    // M16:论坛的舞台推断与日常所属推断共用 PROMPT_O,靠 userContent 末尾追加的说明区分。
+    // stageInferCount 数舞台推断被调了几次(断言「一世界只推一次」用);fixtureStageScope 决定舞台 fixture 的 scope。
+    let stageInferCount = 0;
+    let sceneInferCount = 0;
+    let fixtureStageScope = 'public';
+    function buildFixtureStage() {
+        return {
+            name: '氷上界隈', kind: 'org', desc: '全国的观众都在看的竞技圈,主角是其中一名教练',
+            slug: 'hyojo', officialName: '', titles: '選手、コーチ、ジャッジ',
+            worldBrief: 'シーズン前半。各地の大会の結果が毎週話題になる。',
+            scope: fixtureStageScope,
+        };
+    }
     function buildFixtureO() {
         return {
             name: '雲雀珈琲店', kind: 'org', desc: '主角打工的连锁咖啡店分店',
@@ -403,97 +416,21 @@
         };
     }
 
-    // M13 表板実名制专用旁路(assertion②「user 硬防线」用):非 null 时 buildFixtureF 额外塞一个
-    // castName===该值的 ゲスト(invitedBy 指向 r_sato),测完记得清空——默认 null 不影响其余用例。
-    let fixtureFUserGuestCastName = null;
-    // v0.25.1 表裏隔离断言用:非 null 时 buildFixtureF 的 newReplies/顶层 myDraft 换成这两份(指向裏帖),测完清空。
-    let fixtureFExtraNewReplies = null;
-    let fixtureFTopDraft = null;
-    let capturedOmoteUserContent = null;
-
-    // M13 首次论坛主生成(実名制形状,任务书-M13 §5):4 名実名住民——r_chinatsu 是身边人(验证
-    // 「真身≠displayName 时也能正常走」)、r_sato 的 castName 与 displayName 故意不同(专供
-    // 「真名不漏进 HTML」断言)、r_guest 是被 r_sato 招待进来的正经 ゲスト、r_bad_guest 没有
-    // invitedBy 必须被丢弃。2 帖:帖 1(标题给 M12 ④ 沿用来找帖)作者 r_sato,回复混一楼固定
-    // 住民、一楼 ゲスト(delayMin/replyToFloor)、一楼 anon(実名制下必须被丢弃);帖 2 作者 r_chinatsu。
-    function buildFixtureF() {
-        // fixtureFUserGuestCastName 生效时换成「只有一个 ゲスト 名额」的精简名册——guest 每批至多
-        // 1 名是独立铁律,与 r_guest 挤同一批会把预算耗在 r_guest 身上,反而测不出 user 硬防线
-        // 单独的拦截效果(那样 allowUserContact:true 也会因为「预算已满」而不落账,误判成拦对了)。
-        const newResidents = fixtureFUserGuestCastName
-            ? [
-                { residentId: 'r_chinatsu', displayName: '千夏', affiliation: '総務', persona: '话少但总在场', castName: '千夏', kind: 'member' },
-                { residentId: 'r_sato', displayName: '佐藤', affiliation: '営業二課', persona: '', castName: '本名テスト', kind: 'member' },
-                {
-                    residentId: 'r_user_guest', displayName: 'ゲスト(境界テスト)', affiliation: '取引先',
-                    persona: '', castName: fixtureFUserGuestCastName, kind: 'guest', invitedBy: 'r_sato',
-                },
-            ]
-            : [
-                { residentId: 'r_chinatsu', displayName: '千夏', affiliation: '総務', persona: '话少但总在场', castName: '千夏', kind: 'member' },
-                { residentId: 'r_sato', displayName: '佐藤', affiliation: '営業二課', persona: '', castName: '本名テスト', kind: 'member' },
-                { residentId: 'r_guest', displayName: '外部の友人', affiliation: '取引先', persona: '', castName: '外部の友人', kind: 'guest', invitedBy: 'r_sato' },
-                { residentId: 'r_bad_guest', displayName: '野良ゲスト', persona: '', castName: '野良ゲスト', kind: 'guest' },
-            ];
-        return {
-            worldTime: '2026-08-10 23:40',
-            newBoards: [
-                { boardId: 'b_life', name: '杂谈', desc: '什么都能聊两句的地方' },
-                { boardId: 'b_gossip', name: '八卦', desc: '谁看见谁了' },
-            ],
-            newResidents,
-            newThreads: [
-                {
-                    boardId: 'b_gossip', authorId: 'r_sato', title: '刚刚在便利店看到不熟的两个人',
-                    ...withZhBody('真的很奇怪的气氛(小声)'),
-                    replies: [
-                        { authorId: 'r_chinatsu', ...withZhBody('……是这样吗'), delayMin: 2 },
-                        { authorId: 'r_guest', ...withZhBody('本当ですか、それは大変ですね'), delayMin: 5, replyToFloor: 1 },
-                        { anon: { key: 'a2', name: '匿名希望' }, ...withZhBody('这条不该被消化(実名制没有匿名)'), delayMin: 2 },
-                    ],
-                    myDraft: withZh('明明我什么都没做啊…'),
-                },
-                {
-                    boardId: 'b_life', authorId: 'r_chinatsu', title: '今天又被老板骂了,谁懂',
-                    ...withZhBody('干活累死,嘴还不能停'),
-                    replies: [],
-                },
-            ],
-            newReplies: fixtureFExtraNewReplies || [],
-            ...(fixtureFTopDraft ? { myDraft: fixtureFTopDraft } : {}),
-        };
-    }
-    // 【本帖的名無し】digest 行里现取第一个已出现的 key(格式 `key=xxx name=… ID:…`)——M13 起
-    // 只有 G2(裏,仍匿名)用它,G(表,実名制)不再需要沿用 anon key 这回事。
+    // 【本帖的名無し】digest 行里现取第一个已出现的 key(格式 `key=xxx name=… ID:…`),G2 fixture 用它
+    // 让某个名無し回来接话。
     function extractExistingAnonKey(userContent) {
         const m = /\[本帖的名無し\][^\n]*?key=(\S+)/.exec(userContent || '');
         return m ? m[1] : null;
     }
-    // M13 论坛盖楼(実名制形状):回复混三种情形——沿用名册里已有的固定住民(r_chinatsu)一次、
-    // 故意混一条 anon 楼(実名制下必须被丢弃)、一条带 newResident 的楼注册新住民(r_new);
-    // 当 userContent 带着【主人刚刚发出的回复】且注明「尚无名册条目」时,照 PROMPT_G 的新契约
-    // 给出 ownerResident 为主人登记(displayName/affiliation/kind,castName 由代码强制覆盖)。
-    function buildFixtureG(userContent) {
-        const body = { replies: [
-            { authorId: 'r_chinatsu', ...withZhBody('笑死,前排吃瓜'), delayMin: 1 },
-            { anon: { key: 'a9', name: '通りすがり' }, ...withZhBody('这条不该被消化(実名制没有匿名)'), delayMin: 2 },
-            {
-                authorId: 'r_new',
-                newResident: { residentId: 'r_new', displayName: '新人', affiliation: '総務', persona: '', castName: '新人', kind: 'member' },
-                ...withZhBody('よろしくお願いします'), delayMin: 3, replyToFloor: 1,
-            },
-        ] };
-        if ((userContent || '').includes('主人刚刚发出的回复') && (userContent || '').includes('尚无名册条目')) {
-            body.ownerResident = { residentId: 'r_owner_fx', displayName: 'テスト主人', affiliation: '', persona: '', castName: '', kind: 'member' };
-        }
-        return body;
-    }
 
-    // ── M12 裏サイト fixture(F2/G2)──
+    // ── 论坛 fixture(F2/G2)──
     // 2 个 newThreads 全 anon,其中一帖带 myDraft;1 楼故意混 authorId:'r_shadow' 且无 anon
-    // ——裏没有固定住民这回事,消化时应被剥离+丢弃;newReplies 一条指向 t_seed_omote(assertion
-    // 里手工种下的表帖真实 id)——验证「指向表帖」这条丢弃路径。
-    function buildFixtureF2() {
+    // ——板上没有固定住民,消化时应被丢弃;newReplies 一条指向 t_seed_omote(断言里手工种下的
+    // 旧实名表板帖的 id)——旧表板帖折叠时已不存在,这条应按「查无此帖」丢弃。
+    // aliases:首刷(材料里还没有[外号表])登记一个外号,并混一条缺 who 的(应被丢弃);
+    // 二刷(材料里已有[外号表])给同一个人换外号——验证后写覆盖 + 旧外号保留。
+    function buildFixtureF2(userContent) {
+        const hasAliasTable = (userContent || '').includes('[外号表');
         return {
             worldTime: '2026-08-10 23:50',
             newThreads: [
@@ -517,17 +454,21 @@
                     { anon: { key: 'u9', name: '名無し' }, ...withZhBody('这条也不该被消化'), delayMin: 0 },
                 ] },
             ],
+            aliases: hasAliasTable
+                ? [{ who: '本名テスト', alias: '二代目の外号' }]
+                : [{ who: '本名テスト', alias: '初代の外号' }, { who: '', alias: '缺 who 的不收' }],
         };
     }
-    // M12 裏サイト盖楼:3 楼全 anon,一条沿用材料里[本帖的名無し]已出现的 key;末尾一条故意混一个
-    // authorId(裏没有固定住民这回事)——验证消化时被剥离成纯 anon,不会误走 newResident 那条分支。
+    // 论坛盖楼:3 楼全 anon,一条沿用材料里[本帖的名無し]已出现的 key;末尾一条故意混一个
+    // authorId(板上没有固定住民)——验证消化时被剥离成纯 anon。aliases 登记一个盖楼时新起的外号。
     function buildFixtureG2(userContent) {
         const reusedKey = extractExistingAnonKey(userContent) || 'u1';
         return { replies: [
             { anon: { key: reusedKey, name: '名無しの社畜' }, ...withZhBody('それな、まじで'), delayMin: 1 },
-            { anon: { key: 'u8', name: '通りすがり' }, ...withZhBody('初めて見た、こわ'), delayMin: 2 },
+            // 模型的手癖:replyToFloor 填了,正文开头又自己打一遍「>>1」——入账时应收成一处
+            { anon: { key: 'u8', name: '通りすがり' }, ...(() => { const b = withZhBody('初めて見た、こわ'); return b.zh ? { body: '>>1 ' + b.body, zh: '>>1 ' + b.zh } : { body: '>>1\n' + b.body }; })(), replyToFloor: 1, delayMin: 2 },
             { authorId: 'r_shadow', anon: { key: 'u9', name: '匿名希望' }, ...withZhBody('これは草'), delayMin: 1 },
-        ] };
+        ], aliases: [{ who: '盖楼テストの人', alias: '盖楼の外号' }] };
     }
 
     // ── M2 SNS「Pulsar」fixture(H/I) ──
@@ -814,16 +755,15 @@
 
     // M11 断言④用:数一数 PROMPT_Q 那条路由真的被调用了几次(缓存命中时不该再涨)。
     let qCallCount = 0;
-    // M12 断言⑥用:裏サイト主生成这一路每次都把 userContent 原样存一份——省心版的「digest 断言」,
+    // 论坛断言用:主生成(F2)这一路每次都把 userContent/systemPrompt 原样存一份——省心版的「digest 断言」,
     // 不必专门为 buildForumUraDigestText 开一个导出口子(照 M11 用真实模块函数/mock 捕获两选一的
     // 惯例,这里选后者:qCallCount 已经是同一个"从 mockGenerate 侧信道回传信息给断言"的先例)。
+    // 变量名沿用 M12 的 capturedUra*(那时这块匿名板叫裏サイト)。
     let capturedUraUserContent = null;
-    // M12.2(v0.22.2)断言用:裏盖楼(G2)那一路也存一份 userContent——验证材料末尾真的再给了一遍【本帖的主題】。
-    let capturedUraG2UserContent = null;
-    // M14 断言④(帖数点单)用:表/裏主生成这两路各存一份 systemPrompt——验证 {{THREAD_COUNT_RULE}}
-    // 占位真的被换成了「N 个新帖」,侧信道写法照 capturedUraUserContent。
-    let capturedOmoteSystemPrompt = null;
     let capturedUraSystemPrompt = null;
+    // 盖楼(G2)那一路同样各存一份。
+    let capturedUraG2UserContent = null;
+    let capturedUraG2SystemPrompt = null;
     // M15 断言用:购物主生成这一路每次都存一份 systemPrompt/userContent(侧信道写法同上)。
     let capturedShopSystemPrompt = null;
     let capturedShopUserContent = null;
@@ -844,28 +784,27 @@
             return fence ? wrapFenced(body) : JSON.stringify(body);
         }
         if (systemPrompt.includes('判断主角')) {
+            // 论坛的舞台推断:userContent 末尾带【这一次要判断的是公共舞台】
+            if ((userContent || '').includes('【这一次要判断的是公共舞台】')) {
+                stageInferCount++;
+                const stage = buildFixtureStage();
+                return fence ? wrapFenced(stage) : JSON.stringify(stage);
+            }
             const body = buildFixtureO();
-            // 论坛场景:用户指定了场景时,模拟模型照抄场景名(断言「场景只进论坛」用)
+            // 论坛场景:用户指定了场景时,模拟模型照抄场景名
             const sceneM = (userContent || '').match(/【用户指定的论坛场景】(.+)/);
-            if (sceneM) Object.assign(body, { name: sceneM[1].trim(), kind: 'school', desc: '用户指定的论坛场景', titles: '先輩、後輩' });
+            if (sceneM) {
+                sceneInferCount++;
+                Object.assign(body, { name: sceneM[1].trim(), kind: 'school', desc: '用户指定的论坛场景', titles: '先輩、後輩', scope: 'inner' });
+            }
             return fence ? wrapFenced(body) : JSON.stringify(body);
         }
-        // M7a:PROMPT_F 已从「匿名论坛」改写成「内部掲示板」(v0.15 起),这里的匹配词早就该跟着换了
-        // ——旧词从没命中过,论坛主生成 fixture 一直悄悄落到最后的默认档(buildFixtureA),这次顺手修。
-        // M14 断言④(帖数点单)用:每次都存一份 systemPrompt——侧信道写法照 capturedUraUserContent。
-        if (systemPrompt.includes('手机里的内部掲示板')) {
-            capturedOmoteSystemPrompt = systemPrompt;
-            capturedOmoteUserContent = userContent;
-            const body = buildFixtureF();
-            return fence ? wrapFenced(body) : JSON.stringify(body);
-        }
-        // M12:裏サイト主生成(F2)。"请推演裏サイト上自然会出现的新动静"是 PROMPT_F2 独有的措辞,
-        // 放在「手机里的内部掲示板」前后都行(两条互不重叠)——顺手把 userContent 存一份供断言⑥用。
-        // M14 断言④用:systemPrompt 也存一份,同上。
-        if (systemPrompt.includes('请推演裏サイト上自然会出现的新动静')) {
+        // 论坛主生成(F2)。「手机里常看的匿名掲示板」是 PROMPT_F2 开场白独有的措辞;userContent 与
+        // systemPrompt 各存一份供断言用。
+        if (systemPrompt.includes('手机里常看的匿名掲示板')) {
             capturedUraUserContent = userContent;
             capturedUraSystemPrompt = systemPrompt;
-            const body = buildFixtureF2();
+            const body = buildFixtureF2(userContent);
             return fence ? wrapFenced(body) : JSON.stringify(body);
         }
         if (systemPrompt.includes('浏览器「Astrolabe」')) {
@@ -912,19 +851,11 @@
             const body = isFirstTime ? buildFixtureLFirst() : buildFixtureLRegrow(extractExistingMemoId(userContent));
             return fence ? wrapFenced(body) : JSON.stringify(body);
         }
-        // M12:裏サイト盖楼(G2)。⚠️必须排在「内部掲示板上这个帖子的后续」与下面通用「续写」两条
-        // 之前——PROMPT_G2 自己的措辞也含「续写」二字,且「裏サイト上这个帖子的后续」与 PROMPT_G
-        // 的「内部掲示板上这个帖子的后续」不撞,但顺序仍按任务书纪律靠前放,不留隐患。
-        if (systemPrompt.includes('裏サイト上这个帖子的后续')) {
+        // 论坛盖楼(G2)。⚠️必须排在下面通用「续写」之前——PROMPT_G2 自己的措辞也含「续写」二字。
+        if (systemPrompt.includes('匿名掲示板上这个帖子的后续')) {
             capturedUraG2UserContent = userContent;
+            capturedUraG2SystemPrompt = systemPrompt;
             const body = emptyMore ? { replies: [] } : buildFixtureG2(userContent);
-            return fence ? wrapFenced(body) : JSON.stringify(body);
-        }
-        // 同上:PROMPT_G 的措辞是「内部掲示板上这个帖子的后续」,不是「围观这个帖子」——旧词碰巧
-        // 落进了下面「续写」那一档(PROMPT_G 里也有「续写」二字),盖楼一直在吃 messenger 的 B fixture、
-        // parse_failed 一直被静默吃掉,这次一并修。
-        if (systemPrompt.includes('内部掲示板上这个帖子的后续')) {
-            const body = emptyMore ? { replies: [] } : buildFixtureG(userContent);
             return fence ? wrapFenced(body) : JSON.stringify(body);
         }
         if (systemPrompt.includes('续写')) {
@@ -1050,18 +981,15 @@
     // 空字符串,那条断言在 node 侧是"平凡为真",在这里才是真正跑到消毒逻辑本身)。──
 
     function assertM10Forum() {
-        const world = {
-            boards: new Map([['b1', { boardId: 'b1', name: '杂谈' }]]),
-            residents: new Map([['r1', { residentId: 'r1', handle: '住民甲' }]]),
-            community: { name: '测试所属' },
-        };
+        const world = { community: { name: '测试舞台' } };
+        const anon = { key: 'a1', name: '名無し' };
         const thread = {
-            threadId: 't1', boardId: 'b1', title: '测试帖', body: '正文', worldTime: Date.now(), authorId: 'r1',
+            threadId: 't1', side: 'ura', title: '测试帖', body: '正文', worldTime: Date.now(), anon,
             replies: [
-                { ts: 100, worldTime: 1000, body: '一楼', authorId: 'r1' },
-                { ts: 200, worldTime: 2000, body: '二楼(应被跳过)', authorId: 'r1' },
-                { ts: 300, worldTime: 3000, body: '三楼', authorId: 'r1' },
-                { ts: 400, worldTime: 4000, body: '四楼(应被跳过)', authorId: 'r1' },
+                { ts: 100, worldTime: 1000, body: '一楼', anon },
+                { ts: 200, worldTime: 2000, body: '二楼(应被跳过)', anon },
+                { ts: 300, worldTime: 3000, body: '三楼', anon },
+                { ts: 400, worldTime: 4000, body: '四楼(应被跳过)', anon },
             ],
         };
         const html = buildForumExportHtml({ thread, world, selectedSeqs: new Set(['op', 100, 300]), forumNow: Date.now() });
@@ -1363,75 +1291,85 @@
         });
     });
 
-    // ── M12 §7:断言面板。①③⑤⑥涉生成/账本,开临时 worldKey 跑完即清(同 M11 的工法);
-    // ②是纯内存 world + renderForumListHtml 的纯渲染断言,不碰 IndexedDB;④用既有的
-    // buildFixtureF/buildFixtureG(不是 M12 新增的 F2/G2)专门验证表 lane 没被 isUra 分道带偏。──
+    // ── M12 断言面板(M16 改写):论坛只有一块匿名板。涉生成/账本的开临时 worldKey 跑完即清(同 M11 的工法);
+    // ②是纯内存 world + renderForumListHtml 的纯渲染断言,不碰 IndexedDB。──
 
-    // ① 真路径裏首刷:2 帖全 anon 落账且无 boardId;缺 anon 的楼(authorId 无 anon)被丢弃;
-    //    newReplies 指向表帖被丢弃;forum_draft 落账;forumUra 水位推进而 forum 水位不动。
+    function forumOpts(wk, extra = {}) {
+        return { worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
+            owner: 'テスト主人', language: 'ja', excludeTags: '', ...extra };
+    }
+
+    // ① 主生成真路径:2 帖全 anon 落账且无 boardId;缺 anon 的楼(authorId 无 anon)被丢弃;
+    //    newReplies 指向旧实名表板帖(折叠后不存在)被丢弃;forum_draft 落账;forumUra 水位推进、
+    //    旧的 forum 水位不被读写;舞台推断结果落进 meta,不写日常所属条目。
     async function assertForumUraMainFlow() {
         const wk = `__m12_assert_ura_main_${Date.now()}`;
         await store.setOwner(wk, 'テスト主人');
-        // 表帖种子:专供下面「newReplies 指向表帖」这条丢弃路径使用的真实 threadId
-        // (buildFixtureF2 的 newReplies 硬编码指向它)。
+        // 旧实名表板帖种子:buildFixtureF2 的 newReplies 硬编码指向它。
         await store.addEntry({
             worldKey: wk, sourceFloor: 0, app: 'forum', type: 'forum_thread',
             payload: { threadId: 't_seed_omote', boardId: 'b_seed', title: '表帖种子', body: '', worldTime: 1000 },
         });
         const wmForumBefore = await store.getWatermark(wk, 'forum');
         const wmForumUraBefore = await store.getWatermark(wk, 'forumUra');
-        const result = await generator.generateMoreForumUra(ctx, store, {
-            worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '',
-        });
-        const folded = foldWorld(await store.getEntriesForWorld(wk));
-        const uraThreads = [...folded.forumThreads.values()].filter(t => t.side === 'ura');
-        const seedThread = folded.forumThreads.get('t_seed_omote');
-        const draftEntry = (await store.getEntriesForWorld(wk)).find(e => e.type === 'forum_draft');
+        const result = await generator.generateMoreForum(ctx, store, forumOpts(wk));
+        const entries = await store.getEntriesForWorld(wk);
+        const folded = foldWorld(entries);
+        const threads = [...folded.forumThreads.values()];
+        const draftEntry = entries.find(e => e.type === 'forum_draft');
         const wmForumUraAfter = await store.getWatermark(wk, 'forumUra');
         const wmForumAfter = await store.getWatermark(wk, 'forum');
+        const stage = await store.getForumStage(wk);
         const out = [
             ['生成成功', !!result?.ok],
-            ['落账 2 个裏帖,side===ura 且无 boardId', uraThreads.length === 2 && uraThreads.every(t => t.side === 'ura' && !t.boardId)],
-            ['缺 anon 的楼(authorId:r_shadow 无 anon)被丢弃', !uraThreads.some(t => t.replies.some(r => r.body === 'この発言は破棄されるはず'))],
-            ['newReplies 指向表帖被丢弃(表帖没多出那条回复)', !!seedThread && !seedThread.replies.some(r => r.body === '这条也不该被消化')],
+            ['落账 2 个帖,全 anon 且无 boardId/authorId', threads.length === 2 && threads.every(t => t.side === 'ura' && !t.boardId && !t.authorId && !!t.anon)],
+            ['缺 anon 的楼(authorId:r_shadow 无 anon)被丢弃', !entries.some(e => e.payload?.body === 'この発言は破棄されるはず')],
+            ['newReplies 指向旧表板帖被丢弃(账本里没有那条回复)', !entries.some(e => e.payload?.body === '这条也不该被消化')],
             ['forum_draft 落账', !!draftEntry && draftEntry.payload.text === '本当は今すぐ辞めたい'],
             ['watermark forumUra 推进', wmForumUraAfter > wmForumUraBefore],
-            ['watermark forum 不受影响', wmForumAfter === wmForumBefore],
+            ['旧的 forum 水位不被读写', wmForumAfter === wmForumBefore],
+            ['舞台推断结果缓存在 meta(name/scope)', stage?.name === '氷上界隈' && stage?.scope === 'public'],
+            ['论坛生成不写日常所属条目', !entries.some(e => e.type === 'community') && folded.community === null],
         ];
         await store.wipeWorld(wk);
         return out;
     }
 
-    // ② fold:表/裏各自过滤正确——纯内存 world,不碰账本。renderForumListHtml 是纯函数,
-    // 直接喂一份手工折好的 world 即可,不必真跑一次生成。
-    function assertForumSideFilterAndTag() {
-        const world = {
-            community: { name: 'テスト組織' },
-            boards: new Map([['b1', { boardId: 'b1', name: '雑談' }]]),
-            residents: new Map(),
-            worldClock: 5000,
-            forumThreads: new Map([
-                ['t_o', { threadId: 't_o', side: 'omote', boardId: 'b1', title: '表帖标题', anon: { key: 'a', name: '名無し' }, body: '', replyCount: 0, lastActiveTs: 1000, replies: [] }],
-                ['t_u', { threadId: 't_u', side: 'ura', title: '裏帖标题', anon: { key: 'b', name: '名無し' }, body: '', replyCount: 0, lastActiveTs: 2000, replies: [] }],
-            ]),
+    // ② 列表与帖内的纯渲染:只有一块板——没有切换条、没有板块标签、没有实名作者行;草稿显示在回复框里
+    //    但发送图标不点亮、按钮只有「生成回复」。纯内存 world,不碰账本。
+    function assertForumSingleBoardRender() {
+        const draftThread = {
+            threadId: 't_u', side: 'ura', title: '匿名帖标题', anon: { key: 'b', name: '名無し' }, body: '本文', worldTime: 1000,
+            replyCount: 1, lastActiveTs: 2000, replies: [{ ts: 1, worldTime: 2000, body: '一楼', anon: { key: 'c', name: '名無し' } }],
+            myDraft: { draftId: 'fd_x', text: '写了又删的那句' },
         };
-        const omoteHtml = renderForumListHtml({ world, busy: false, side: 'omote' });
-        const uraHtml = renderForumListHtml({ world, busy: false, side: 'ura' });
+        const world = { community: { name: 'テスト舞台', scope: 'public' }, worldClock: 5000, forumThreads: new Map([['t_u', draftThread]]) };
+        const probe = (lang) => {
+            setChromeLanguage(lang);
+            return renderForumListHtml({ world, busy: false }) + renderForumThreadHtml({ thread: draftThread, world, busy: false, forumNow: 5000 })
+                + renderForumListHtml({ world: foldWorld([]), busy: false });
+        };
+        const zh = probe('zh'), ja = probe('ja_zh'), en = probe('en_zh');
+        setChromeLanguage('ja_zh');
+        const all = zh + ja + en;
         return [
-            ['side=omote 的 HTML 含表帖标题、不含裏帖标题', omoteHtml.includes('表帖标题') && !omoteHtml.includes('裏帖标题')],
-            ['side=ura 的 HTML 含裏帖标题、不含表帖标题', uraHtml.includes('裏帖标题') && !uraHtml.includes('表帖标题')],
-            ['裏行含 or-forum-tag ura', uraHtml.includes('or-forum-tag ura')],
+            ['列表含帖子标题与舞台名', zh.includes('匿名帖标题') && zh.includes('テスト舞台')],
+            ['没有切换条(or-forum-tabs / forum-select-side)', !all.includes('or-forum-tabs') && !all.includes('forum-select-side')],
+            ['没有板块/小标标签(or-forum-tag)', !all.includes('or-forum-tag')],
+            ['三档界面都不出现「裏」「里站」「表板」', !/裏|里站|表板|Backchannel/.test(all)],
+            ['作者行是匿名 ID', zh.includes('名無し ID:')],
+            ['草稿显示在回复框里', zh.includes('写了又删的那句') && zh.includes('or-forum-composer has-draft')],
+            ['草稿发不出去:发送图标不点亮、没有「发出并生成回复」', !zh.includes('or-forum-composer-send on') && !zh.includes('发出并生成回复') && zh.includes('生成回复')],
+            ['空论坛的说明文字', zh.includes('论坛还是空的')],
         ];
     }
 
-    // ③ 裏盖楼:走 G2 路由;M12.1 起裏帖的草稿永远发不出去——盖楼后不许出现任何带 fromDraftId
-    //    的楼、myDraft 仍停在回复框里、residents 数量不变(裏没有固定住民这回事);模型回复里
-    //    混入的 authorId 被剥离成纯 anon。
+    // ③ 盖楼:走 G2 路由;草稿永远发不出去——盖楼后不许出现任何带 fromDraftId 的楼、myDraft 仍停在
+    //    回复框里;模型回复里混入的 authorId 被剥离成纯 anon;材料不含草稿原文。
     async function assertForumUraThreadContinue() {
         const wk = `__m12_assert_ura_g2_${Date.now()}`;
         await store.setOwner(wk, 'テスト主人');
-        // 手工种一颗裏帖(带 myDraft)——跳过完整主生成,续写不依赖主生成规模,同 M11
+        // 手工种一颗帖(带 myDraft)——跳过完整主生成,续写不依赖主生成规模,同 M11
         // assertAlmanacPage 手工种条目的思路,更省心。
         await store.addEntry({
             worldKey: wk, sourceFloor: 0, app: 'forum', type: 'forum_thread',
@@ -1441,87 +1379,60 @@
             worldKey: wk, sourceFloor: 0, app: 'forum', type: 'forum_draft',
             payload: { draftId: 'fd_seed', threadId: 't_ura_seed', text: '本当は言いたいことがある', worldTime: 1100 },
         });
-        const residentsBefore = foldWorld(await store.getEntriesForWorld(wk)).residents.size;
-        const result = await generator.continueForumThread(ctx, store, {
-            worldKey: wk, threadId: 't_ura_seed', floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '', count: 3,
-        });
-        const folded = foldWorld(await store.getEntriesForWorld(wk));
+        capturedUraG2UserContent = null;
+        const result = await generator.continueForumThread(ctx, store, forumOpts(wk, { threadId: 't_ura_seed', count: 3 }));
+        const entries = await store.getEntriesForWorld(wk);
+        const folded = foldWorld(entries);
         const thread = folded.forumThreads.get('t_ura_seed');
-        const draftReply = thread.replies.find(r => r.fromDraftId === 'fd_seed');
         const strippedReply = thread.replies.find(r => r.body === 'これは草');
+        const uc = capturedUraG2UserContent || '';
         const out = [
             ['生成成功', !!result?.ok],
-            ['裏帖草稿永远不发出:没有任何带 fromDraftId 的楼', !draftReply && !thread.replies.some(r => r.fromDraftId)],
+            ['草稿永远不发出:没有任何带 fromDraftId 的楼', !thread.replies.some(r => r.fromDraftId)],
             ['myDraft 仍停在回复框里(写了又删的余波保留)', thread.myDraft?.draftId === 'fd_seed'],
-            ['residents 数量不变', folded.residents.size === residentsBefore],
+            ['没有写出任何 resident 条目', !entries.some(e => e.type === 'resident')],
             ['模型回复里混入的 authorId 被剥离成纯 anon', !!strippedReply && !!strippedReply.anon && !strippedReply.authorId],
+            ['每一楼都带 anon', thread.replies.length === 3 && thread.replies.every(r => !!r.anon)],
+            ['正文开头重复的「>>N」收成一处(只留 replyToFloor,正文与中译里的去掉)', (() => { const r = thread.replies.find(x => x.body === '初めて見た、こわ'); return !!r && r.replyToFloor === 1 && !String(r.zh || '').includes('>>') && !thread.replies.some(x => /^\s*>>/.test(x.body)); })()],
+            ['材料不含草稿原文、不含「主人刚刚发出的回复」', !!uc && !uc.includes('本当は言いたいことがある') && !uc.includes('主人刚刚发出的回复')],
             // M12.2:材料末尾再给一遍标题+首楼(【本帖的主題】),且排在楼层 digest 之后=离生成点最近
             ['材料末尾含【本帖的主題】(标题+首楼)且在 digest 之后', (() => {
-                const uc = capturedUraG2UserContent || '';
                 const at = uc.lastIndexOf('【本帖的主題');
                 return at > 0 && at > uc.indexOf('[帖子] 種のスレ') && uc.slice(at).includes('标题:種のスレ') && uc.slice(at).includes('首楼:本文');
             })()],
+            ['【本帖的主題】带开帖时刻与现在', uc.includes('开帖时刻') && uc.includes('现在:')],
+            ['舞台没推出来时盖楼不阻塞(兜底名「この掲示板」)', (capturedUraG2SystemPrompt || '').includes('「この掲示板」这个舞台')],
         ];
         await store.wipeWorld(wk);
         return out;
     }
 
-    // ④ 表帖盖楼路径零变化:用既有(非 M12 新增)的 buildFixtureF/buildFixtureG 走一遍真实
-    //    生成 + 盖楼,确认 §4.3 的 isUra 分道没有动到表 lane 一根汗毛——草稿发出仍走固定住民
-    //    (authorId),ownerResident 起名机制照旧。
-    async function assertForumOmoteThreadContinueUnaffected() {
-        const wk = `__m12_assert_omote_g_${Date.now()}`;
-        await store.setOwner(wk, 'テスト主人');
-        const rMain = await generator.generateMoreForum(ctx, store, {
-            worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '',
-        });
-        const folded1 = foldWorld(await store.getEntriesForWorld(wk));
-        const targetThread = [...folded1.forumThreads.values()].find(t => t.title === '刚刚在便利店看到不熟的两个人');
-        const result = await generator.continueForumThread(ctx, store, {
-            worldKey: wk, threadId: targetThread.threadId, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '', count: 3,
-        });
-        const folded2 = foldWorld(await store.getEntriesForWorld(wk));
-        const thread2 = folded2.forumThreads.get(targetThread.threadId);
-        const ownerReply = thread2.replies.find(r => r.fromDraftId);
-        const out = [
-            ['主生成成功', !!rMain?.ok],
-            ['盖楼生成成功', !!result?.ok],
-            ['thread.side 归一为 omote', thread2.side === 'omote'],
-            ['草稿发出仍走固定住民路径(authorId 而非 anon)', !!ownerReply && !!ownerReply.authorId && !ownerReply.anon],
-            ['主人的固定住民已注册(castName===owner)', [...folded2.residents.values()].some(r => r.castName === 'テスト主人')],
-            ['表 lane 的 anon 楼被丢弃(実名制)', !thread2.replies.some(r => r.anon)],
-        ];
-        await store.wipeWorld(wk);
-        return out;
-    }
-
-    // ⑤ deleteForumAll 后 forumUra 水位复位为 -1,与 forum 同步复位。
+    // ④ deleteForumAll 后 forumUra 水位复位为 -1,缓存的舞台一并清掉。
     async function assertDeleteForumAllResetsUraWatermark() {
         const wk = `__m12_assert_delete_ura_wm_${Date.now()}`;
-        await store.setWatermark(wk, 'forum', 42);
         await store.setWatermark(wk, 'forumUra', 42);
+        await store.setForumStage(wk, { name: '氷上界隈', scope: 'public' });
         await store.deleteForumAll(wk);
         const out = [
-            ['forum 水位复位为 -1', await store.getWatermark(wk, 'forum') === -1],
-            ['forumUra 水位同步复位为 -1', await store.getWatermark(wk, 'forumUra') === -1],
+            ['forumUra 水位复位为 -1', await store.getWatermark(wk, 'forumUra') === -1],
+            ['缓存的舞台清掉', (await store.getForumStage(wk)) === null],
         ];
         await store.wipeWorld(wk);
         return out;
     }
 
-    // ⑥ digest:有表帖时 buildForumUraDigestText 含 [表板最近的话题] 与表帖标题;有 almanac
-    //    条目时含 [最近的通達/公示] 与该条目 title。省心版做法(照 M11 的两选一惯例,这里选
-    //    mock 捕获):不额外导出 buildForumUraDigestText,靠 F2 路由把 userContent 原样存一份
-    //    (capturedUraUserContent,见 mockGenerate)再断言——同 qCallCount 的"侧信道"先例。
-    async function assertForumUraDigestRespondsToOmoteAndAlmanac() {
+    // ⑤ 主生成材料:不再有表板话题/实名名册;有 almanac 条目时含 [最近的通達/公示] 与该条目 title;
+    //    带舞台行;不喂主人的私密心境。靠 F2 路由把 userContent 原样存一份再断言。
+    async function assertForumDigestMaterial() {
         const wk = `__m12_assert_ura_digest_${Date.now()}`;
         await store.setOwner(wk, 'テスト主人');
         await store.addEntry({
             worldKey: wk, sourceFloor: 0, app: 'forum', type: 'forum_thread',
             payload: { threadId: 't_omote_for_digest', boardId: 'b_seed', title: '表帖回响测试标题', body: '', worldTime: 1000 },
+        });
+        await store.addEntry({
+            worldKey: wk, sourceFloor: 0, app: 'forum', type: 'resident',
+            payload: { residentId: 'r_d', displayName: '実名テスト', handle: '実名テスト', affiliation: '総務', persona: '', castName: '真身テスト', kind: 'member' },
         });
         await store.addEntry({
             worldKey: wk, sourceFloor: 0, app: 'almanac', type: 'almanac_section',
@@ -1532,15 +1443,144 @@
             payload: { itemId: 'ai_seed', sectionId: 'sec_x', title: '残業規制強化のお知らせ', summary: '', signedBy: '総務部', worldTime: 1000 },
         });
         capturedUraUserContent = null;
-        const result = await generator.generateMoreForumUra(ctx, store, {
-            worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '',
-        });
+        const result = await generator.generateMoreForum(ctx, store, forumOpts(wk));
+        const uc = capturedUraUserContent || '';
         const out = [
             ['生成成功', !!result?.ok],
-            ['userContent 被捕获', !!capturedUraUserContent],
-            ['含 [表板最近的话题] 与表帖标题', !!capturedUraUserContent && capturedUraUserContent.includes('[表板最近的话题') && capturedUraUserContent.includes('表帖回响测试标题')],
-            ['含 [最近的通達/公示] 与条目标题', !!capturedUraUserContent && capturedUraUserContent.includes('[最近的通達/公示') && capturedUraUserContent.includes('残業規制強化のお知らせ')],
+            ['userContent 被捕获', !!uc],
+            ['含【掲示板当前状态】与舞台行', uc.includes('【掲示板当前状态】') && uc.includes('[这块板所属的舞台] 氷上界隈(公共领域')],
+            ['不含表板话题、旧表板帖标题与实名名册', !uc.includes('[表板') && !uc.includes('表帖回响测试标题') && !uc.includes('実名テスト') && !uc.includes('真身テスト') && !uc.includes('実名名册')],
+            ['含 [最近的通達/公示] 与条目标题', uc.includes('[最近的通達/公示') && uc.includes('残業規制強化のお知らせ')],
+            ['不含【主人已在私密处流露的心境】', !uc.includes('主人已在私密处流露的心境') && !uc.includes('主人独处时的真实想法')],
+            ['首刷没有外号表', !uc.includes('[外号表')],
+        ];
+        await store.wipeWorld(wk);
+        return out;
+    }
+
+    // ⑥ scope 两档 × 恋爱线:真实生成一遍,捕获 F2/G2 的系统提示词——各含对应大前提、无残留占位、
+    //    PUBLIC_RULE 与 AGE_RULE 都在,且与导出的 buildForum*SystemPrompt 逐字相同。
+    async function assertForumStageScopePrompts() {
+        const run = async (scope, romance) => {
+            const wk = `__m16_assert_scope_${scope}_${romance}_${Date.now()}`;
+            await store.setOwner(wk, 'テスト主人');
+            await store.setRomance(wk, romance);
+            fixtureStageScope = scope;
+            capturedUraSystemPrompt = null; capturedUraG2SystemPrompt = null;
+            let sp = '', sp2 = '', stage = null;
+            try {
+                await generator.generateMoreForum(ctx, store, forumOpts(wk));
+                sp = capturedUraSystemPrompt || '';
+                const t = [...foldWorld(await store.getEntriesForWorld(wk)).forumThreads.values()].find(x => x.title);
+                if (t) await generator.continueForumThread(ctx, store, forumOpts(wk, { threadId: t.threadId, count: 3 }));
+                sp2 = capturedUraG2SystemPrompt || '';
+                stage = await store.getForumStage(wk);
+            } finally { fixtureStageScope = 'public'; }
+            await store.wipeWorld(wk);
+            return { sp, sp2, stage };
+        };
+        const pub = await run('public', false), inn = await run('inner', true);
+        const common = (sp) => !!sp && !sp.includes('{{') && sp.includes(generator.PUBLIC_RULE) && sp.includes(generator.AGE_RULE) && sp.includes('「氷上界隈」这个舞台');
+        const isPublic = (sp) => sp.includes('这是公共领域的匿名板,谁都能来') && !sp.includes('ここは上に見られていない') && !sp.includes('察し在这里反转');
+        const isInner = (sp) => sp.includes('ここは上に見られていない') && sp.includes('察し在这里反转') && !sp.includes('公共领域的匿名板');
+        return [
+            ['public·F2:公共板大前提 + 人口不设边界,不含内部档大前提', isPublic(pub.sp) && pub.sp.includes('人口不设单位边界') && !pub.sp.includes('人口有边界')],
+            ['public·G2:公共板大前提,不含内部档大前提', isPublic(pub.sp2) && pub.sp2.includes('不设单位边界')],
+            ['inner·F2:内部档大前提 + 察し反转 + 人口有边界', isInner(inn.sp) && inn.sp.includes('人口有边界') && !inn.sp.includes('人口不设单位边界')],
+            ['inner·G2:内部档大前提 + 察し反转', isInner(inn.sp2) && inn.sp2.includes('发言者只有这个共同体的成员')],
+            ['四条成品都无残留占位、都带 PUBLIC_RULE 与 AGE_RULE、舞台名已替换', [pub.sp, pub.sp2, inn.sp, inn.sp2].every(common)],
+            ['恋爱线关:带关档口径;开:不带', pub.sp.includes('关系口径:') && pub.sp2.includes('关系口径:') && !inn.sp.includes('关系口径:') && !inn.sp2.includes('关系口径:')],
+            ['恋爱线开:F2 草稿温度是开档原句', inn.sp.includes('想替对方说话') && !pub.sp.includes('想替对方说话')],
+            ['成品与 buildForumSystemPrompt 逐字相同', pub.sp === generator.buildForumSystemPrompt({ charName: 'テスト主人', stage: pub.stage, romance: false, language: 'ja' })
+                && inn.sp === generator.buildForumSystemPrompt({ charName: 'テスト主人', stage: inn.stage, romance: true, language: 'ja' })],
+            ['成品与 buildForumThreadSystemPrompt 逐字相同', pub.sp2 === generator.buildForumThreadSystemPrompt({ stage: pub.stage, romance: false, language: 'ja', count: 3 })
+                && inn.sp2 === generator.buildForumThreadSystemPrompt({ stage: inn.stage, romance: true, language: 'ja', count: 3 })],
+            ['不写真名的理由分档:public 说当事人可能在看,inner 不说(与「这里没有上面的人」不相撞)', [pub.sp, pub.sp2].every(x => x.includes('大家默认当事人可能在看')) && [inn.sp, inn.sp2].every(x => !x.includes('当事人可能在看') && x.includes('熟人与上面的人也不写真名'))],
+            ['scope 缺省/非法按 inner', generator.applyStage(generator.PROMPT_F2, undefined).includes('ここは上に見られていない') && generator.applyStage(generator.PROMPT_G2, 'xx').includes('ここは上に見られていない')],
+            ['PROMPT_F2/G2 不再提表板与实名名册', !/表板|実名メンバー|名册/.test(generator.PROMPT_F2 + generator.PROMPT_G2)],
+        ];
+    }
+
+    // ⑦ 外号表:aliases 入账(缺 who 的丢弃)→ 二刷材料带[外号表]→ 改外号后写覆盖、旧外号保留 →
+    //    盖楼材料同样带表、盖楼新起的外号也入账 → 界面不显示 → 回滚后消失。
+    async function assertForumAliases() {
+        const wk = `__m16_assert_alias_${Date.now()}`;
+        await store.setOwner(wk, 'テスト主人');
+        const tip = ctx.chat.length - 1;
+        const r1 = await generator.generateMoreForum(ctx, store, forumOpts(wk));
+        const entries1 = await store.getEntriesForWorld(wk);
+        const fold1 = foldWorld(entries1);
+        capturedUraUserContent = null;
+        const r2 = await generator.generateMoreForum(ctx, store, forumOpts(wk));
+        const uc2 = capturedUraUserContent || '';
+        const fold2 = foldWorld(await store.getEntriesForWorld(wk));
+        const a2 = fold2.forumAliases.get('本名テスト');
+        const thread = [...fold2.forumThreads.values()].find(t => t.title);
+        capturedUraG2UserContent = null;
+        await generator.continueForumThread(ctx, store, forumOpts(wk, { threadId: thread.threadId, count: 3 }));
+        const uc3 = capturedUraG2UserContent || '';
+        const fold3 = foldWorld(await store.getEntriesForWorld(wk));
+        const html = renderForumListHtml({ world: fold3, busy: false })
+            + renderForumThreadHtml({ thread: fold3.forumThreads.get(thread.threadId), world: fold3, busy: false, forumNow: fold3.worldClock });
+        await store.deleteEntriesFromFloor(wk, tip); // 回滚:本批条目的 sourceFloor 都是 tip
+        const fold4 = foldWorld(await store.getEntriesForWorld(wk));
+        const tableAt = uc3.indexOf('[外号表'), bodyAt = uc3.indexOf('[帖子]'), topicAt = uc3.indexOf('【本帖的主題');
+        const out = [
+            ['两次主生成都成功', !!r1?.ok && !!r2?.ok],
+            ['首刷:forum_alias 入账 1 条(缺 who 的被丢弃),app===forum 且带 sourceFloor', (() => {
+                const es = entries1.filter(e => e.type === 'forum_alias');
+                return es.length === 1 && es[0].app === 'forum' && es[0].sourceFloor === tip && es[0].payload.who === '本名テスト';
+            })()],
+            ['首刷:fold 出外号表', fold1.forumAliases.get('本名テスト')?.alias === '初代の外号' && fold1.forumAliases.size === 1],
+            ['二刷材料带[外号表]与首刷的外号', uc2.includes('[外号表') && uc2.includes('- 初代の外号 → 本名テスト')],
+            ['外号表抬头写明真名不进帖子', uc2.includes('真名绝不写进帖子')],
+            ['改外号:后写覆盖 + 旧外号保留', a2?.alias === '二代目の外号' && a2.former.length === 1 && a2.former[0] === '初代の外号'],
+            ['盖楼材料带[外号表](含旧外号),位于 [帖子] 之后、【本帖的主題】之前', uc3.includes('- 二代目の外号 → 本名テスト(旧外号:初代の外号)') && tableAt > bodyAt && tableAt < topicAt],
+            ['盖楼新起的外号入账', fold3.forumAliases.get('盖楼テストの人')?.alias === '盖楼の外号'],
+            ['界面不显示外号表(HTML 不含表里的真名与外号)', !html.includes('本名テスト') && !html.includes('の外号')],
+            ['回滚后外号表消失', fold4.forumAliases.size === 0],
+        ];
+        await store.wipeWorld(wk);
+        return out;
+    }
+
+    // ⑧ 舞台推断:没填场景时一世界只推一次(二刷、盖楼都不重推);填了场景后以场景为准;
+    //    清掉场景后用回缓存的舞台;已填场景时不再落舞台。
+    async function assertForumStageInferOnce() {
+        const wk = `__m16_assert_stage_${Date.now()}`;
+        await store.setOwner(wk, 'テスト主人');
+        stageInferCount = 0; sceneInferCount = 0;
+        await generator.generateMoreForum(ctx, store, forumOpts(wk));
+        await generator.generateMoreForum(ctx, store, forumOpts(wk));
+        const fold1 = foldWorld(await store.getEntriesForWorld(wk));
+        const t = [...fold1.forumThreads.values()].find(x => x.title);
+        capturedUraG2SystemPrompt = null;
+        await generator.continueForumThread(ctx, store, forumOpts(wk, { threadId: t.threadId, count: 3 }));
+        const countAfterAuto = stageInferCount;
+        const g2UsesStage = (capturedUraG2SystemPrompt || '').includes('「氷上界隈」这个舞台');
+        const stage = await store.getForumStage(wk);
+
+        await store.setForumScene(wk, 'テスト学園');
+        capturedUraSystemPrompt = null;
+        await generator.generateMoreForum(ctx, store, forumOpts(wk));
+        const spScene = capturedUraSystemPrompt || '';
+        await generator.generateMoreForum(ctx, store, forumOpts(wk));
+        const sceneCount = sceneInferCount, stageCountWithScene = stageInferCount;
+        const fs = await store.getForumScene(wk);
+        const refused = (await store.setForumStage(wk, { name: '不该落下', scope: 'public' })) === false;
+
+        await store.setForumScene(wk, '');
+        capturedUraSystemPrompt = null;
+        await generator.generateMoreForum(ctx, store, forumOpts(wk));
+        const spBack = capturedUraSystemPrompt || '';
+        const out = [
+            ['没填场景:两次刷新 + 一次盖楼,舞台推断只跑 1 次', countAfterAuto === 1],
+            ['舞台缓存在 meta,盖楼用的是它', stage?.name === '氷上界隈' && g2UsesStage],
+            ['填了场景:系统提示词用场景名、是内部档,不再用推断的舞台', spScene.includes('「テスト学園」这个舞台') && !spScene.includes('氷上界隈') && spScene.includes('ここは上に見られていない')],
+            ['填了场景:场景推断只跑 1 次,舞台推断没有再跑', sceneCount === 1 && stageCountWithScene === 1],
+            ['场景推断结果带 scope,缓存在 forumScene.community', fs?.scene === 'テスト学園' && fs?.community?.name === 'テスト学園' && fs?.community?.scope === 'inner'],
+            ['已填场景时不再落舞台(setForumStage 返回 false)', refused],
+            ['清掉场景:用回缓存的舞台,不重推', spBack.includes('「氷上界隈」这个舞台') && stageInferCount === 1],
         ];
         await store.wipeWorld(wk);
         return out;
@@ -1551,12 +1591,14 @@
         out.textContent = '运行中…';
         setChromeLanguage('ja_zh'); // 断言里的界面词期望按日文档写;手机下次渲染时会按设置改回去
         const sections = [
-            ['1. 真路径裏首刷', await assertForumUraMainFlow()],
-            ['2. fold:表/裏各自过滤正确', assertForumSideFilterAndTag()],
-            ['3. 裏盖楼(G2)', await assertForumUraThreadContinue()],
-            ['4. 表帖盖楼路径零变化', await assertForumOmoteThreadContinueUnaffected()],
-            ['5. deleteForumAll 后 forumUra 水位复位', await assertDeleteForumAllResetsUraWatermark()],
-            ['6. digest:回响材料(表板话题 + 通達/公示)', await assertForumUraDigestRespondsToOmoteAndAlmanac()],
+            ['1. 主生成真路径', await assertForumUraMainFlow()],
+            ['2. 纯渲染:只有一块匿名板、草稿发不出去', assertForumSingleBoardRender()],
+            ['3. 盖楼(G2)', await assertForumUraThreadContinue()],
+            ['4. deleteForumAll 后水位与舞台复位', await assertDeleteForumAllResetsUraWatermark()],
+            ['5. 主生成材料(舞台行 + 通達/公示,无表板依赖)', await assertForumDigestMaterial()],
+            ['6. scope 两档 × 恋爱线的系统提示词', await assertForumStageScopePrompts()],
+            ['7. 外号表(入账/二刷材料/改外号/回滚)', await assertForumAliases()],
+            ['8. 舞台推断只跑一次、场景优先', await assertForumStageInferOnce()],
         ];
         let allPass = true;
         const lines = [];
@@ -1578,239 +1620,93 @@
         });
     });
 
-    // ── M13 §5:断言面板。①③④涉真实生成/账本,开临时 worldKey 跑完即清(同 M11/M12 的工法);
-    // ②按 ctx.name1 现取 castName 现造一个越界 ゲスト,跑两次 allowUserContact 开关;⑤复用
-    // M12 已布好的 capturedUraUserContent/capturedUraG2UserContent 侧信道;⑥手工种旧数据兼容;
-    // ⑦纯账本操作验证 deleteForumThreadsOnly。──
+    // ── M13 断言面板(M16 改写):实名表板已撤。①账本里的旧表板数据折叠时一律跳过、界面与材料里
+    // 都不出现;②「论坛重来」的清理范围。都是手工种账本,开临时 worldKey 跑完即清。──
 
-    // ① 表主生成(実名制):所有帖与楼都必须有 authorId 且无 anon(anon 楼直接被丢弃);
-    //    r_guest 落账且 kind/invitedBy 正确;r_bad_guest(没有 invitedBy)不存在;
-    //    每个住民 handle===displayName(兼容层的写法)。
-    async function assertForumOmoteRealNameMain() {
-        const wk = `__m13_assert_omote_main_${Date.now()}`;
-        await store.setOwner(wk, 'テスト主人');
-        const result = await generator.generateMoreForum(ctx, store, {
-            worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false,
-        });
-        const folded = foldWorld(await store.getEntriesForWorld(wk));
-        const threads = [...folded.forumThreads.values()].filter(t => t.side !== 'ura');
-        const allHaveAuthorId = threads.length > 0 && threads.every(t =>
-            !!t.authorId && !t.anon && t.replies.every(r => !!r.authorId && !r.anon));
-        const anonSurvived = threads.some(t => t.replies.some(r => r.body === '这条不该被消化(実名制没有匿名)'));
-        const guest = folded.residents.get('r_guest');
-        const out = [
-            ['生成成功', !!result?.ok],
-            ['所有帖与楼都有 authorId 且无 anon', allHaveAuthorId],
-            ['anon 楼被丢弃(実名制没有匿名这回事)', !anonSurvived],
-            ['r_guest 落账 kind===guest 且 invitedBy===r_sato', !!guest && guest.kind === 'guest' && guest.invitedBy === 'r_sato'],
-            ['r_bad_guest 不存在(没有 invitedBy 被丢弃)', !folded.residents.has('r_bad_guest')],
-            ['每个住民 handle===displayName', [...folded.residents.values()].every(r => r.handle === r.displayName)],
-        ];
-        await store.wipeWorld(wk);
-        return out;
-    }
-
-    // ② user 硬防线:fixture 现取 ctx.name1 造一个 castName===ctx.name1 的 ゲスト(带合法
-    //    invitedBy),allowUserContact:false 时应被拦、true 时应正常落账——证明拦的是「user 越界」
-    //    本身,不是被别的校验顺带挡下的。
-    async function assertUserSideHardLineOnGuest() {
-        const guestCastName = ctx.name1; // 按 ctx.name1 现取,不写死
-        fixtureFUserGuestCastName = guestCastName;
-        try {
-            const wkOff = `__m13_assert_userguest_off_${Date.now()}`;
-            await store.setOwner(wkOff, 'テスト主人');
-            await generator.generateMoreForum(ctx, store, {
-                worldKey: wkOff, floorWindow: 0, profileId: null, customApi: { enabled: false },
-                owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false,
-            });
-            const foldedOff = foldWorld(await store.getEntriesForWorld(wkOff));
-            const blockedOk = ![...foldedOff.residents.values()].some(r => r.castName === guestCastName);
-            await store.wipeWorld(wkOff);
-
-            const wkOn = `__m13_assert_userguest_on_${Date.now()}`;
-            await store.setOwner(wkOn, 'テスト主人');
-            await generator.generateMoreForum(ctx, store, {
-                worldKey: wkOn, floorWindow: 0, profileId: null, customApi: { enabled: false },
-                owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: true,
-            });
-            const foldedOn = foldWorld(await store.getEntriesForWorld(wkOn));
-            const allowedOk = [...foldedOn.residents.values()].some(r => r.castName === guestCastName && r.kind === 'guest');
-            await store.wipeWorld(wkOn);
-
-            return [
-                [`allowUserContact:false 时不落账(castName===ctx.name1="${guestCastName}")`, blockedOk],
-                ['allowUserContact:true 时正常落账(kind===guest)', allowedOk],
-            ];
-        } finally {
-            fixtureFUserGuestCastName = null; // 无论成败都要清掉旁路,不能漏到别的用例
-        }
-    }
-
-    // ③ 渲染:表帖 HTML 用実名+所属(+ゲスト 标)展示,不漏真身、不再挂旧式短 ID。
-    async function assertForumOmoteRenderRealName() {
-        const wk = `__m13_assert_render_${Date.now()}`;
-        await store.setOwner(wk, 'テスト主人');
-        await generator.generateMoreForum(ctx, store, {
-            worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false,
-        });
-        const folded = foldWorld(await store.getEntriesForWorld(wk));
-        const thread = [...folded.forumThreads.values()].find(t => t.title === '刚刚在便利店看到不熟的两个人');
-        const html = thread ? renderForumThreadHtml({ thread, world: folded, busy: false, forumNow: folded.worldClock || Date.now() }) : '';
-        const out = [
-            ['找到帖子', !!thread],
-            ['含「佐藤 · 営業二課」', html.includes('佐藤 · 営業二課')],
-            ['含「外部の友人 · 取引先 · ゲスト」', html.includes('外部の友人 · 取引先 · ゲスト')],
-            ['不含真身「本名テスト」', !html.includes('本名テスト')],
-            ['不含旧式短 ID(新式住民不再显示)', !html.includes(` #${shortIdFor('r_sato')}`)],
-        ];
-        await store.wipeWorld(wk);
-        return out;
-    }
-
-    // ④ 表盖楼(実名制):anon 楼被丢弃;newResident 正常注册;草稿发出仍走 authorId;
-    //    ownerResident 新契约落地(castName/kind 由代码强制,不听 fixture 摆布)。
-    async function assertForumOmoteContinueRealName() {
-        const wk = `__m13_assert_continue_${Date.now()}`;
-        await store.setOwner(wk, 'テスト主人');
-        await generator.generateMoreForum(ctx, store, {
-            worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false,
-        });
-        const folded1 = foldWorld(await store.getEntriesForWorld(wk));
-        const targetThread = [...folded1.forumThreads.values()].find(t => t.title === '刚刚在便利店看到不熟的两个人');
-        const result = await generator.continueForumThread(ctx, store, {
-            worldKey: wk, threadId: targetThread.threadId, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false, count: 3,
-        });
-        const folded2 = foldWorld(await store.getEntriesForWorld(wk));
-        const thread2 = folded2.forumThreads.get(targetThread.threadId);
-        const rNew = folded2.residents.get('r_new');
-        const ownerReply = thread2.replies.find(r => r.fromDraftId);
-        const ownerResident = ownerReply ? folded2.residents.get(ownerReply.authorId) : null;
-        const out = [
-            ['生成成功', !!result?.ok],
-            ['anon 楼被丢弃(実名制)', !thread2.replies.some(r => r.anon)],
-            ['r_new 注册且 displayName===新人', !!rNew && rNew.displayName === '新人'],
-            ['草稿发出仍走 authorId', !!ownerReply && !!ownerReply.authorId && !ownerReply.anon],
-            ['主人住民 castName===テスト主人 且 kind===member', !!ownerResident && ownerResident.castName === 'テスト主人' && ownerResident.kind === 'member'],
-        ];
-        await store.wipeWorld(wk);
-        return out;
-    }
-
-    // ⑤ 裏材料:主生成与盖楼(G2)捕获的 userContent 都要含表板実名名册的隐藏材料,且绝不
-    //    带真身/authorId——复用 M12 已布好的 capturedUraUserContent/capturedUraG2UserContent。
-    async function assertUraSeesOmoteRosterHidden() {
-        const wk = `__m13_assert_ura_roster_${Date.now()}`;
-        await store.setOwner(wk, 'テスト主人');
-        await generator.generateMoreForum(ctx, store, {
-            worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false,
-        });
-        capturedUraUserContent = null;
-        const uraResult = await generator.generateMoreForumUra(ctx, store, {
-            worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false,
-        });
-        const uc1 = capturedUraUserContent || '';
-        const foldedAfterUra = foldWorld(await store.getEntriesForWorld(wk));
-        const uraThread = [...foldedAfterUra.forumThreads.values()].find(t => t.side === 'ura' && t.title);
-        capturedUraG2UserContent = null;
-        let g2Result = null;
-        if (uraThread) {
-            g2Result = await generator.continueForumThread(ctx, store, {
-                worldKey: wk, threadId: uraThread.threadId, floorWindow: 0, profileId: null, customApi: { enabled: false },
-                owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false, count: 3,
-            });
-        }
-        const uc2 = capturedUraG2UserContent || '';
-        const hasHiddenBlock = (uc) => uc.includes('[表板の実名メンバー')
-            && uc.includes('佐藤(営業二課)') && uc.includes('ゲスト・外部')
-            && !uc.includes('本名テスト') && !uc.includes('r_sato');
-        const rosterAt = uc2.lastIndexOf('[表板の実名メンバー');
-        const bodyAt = uc2.indexOf('[帖子]');
-        const topicAt = uc2.indexOf('【本帖的主題');
-        const out = [
-            ['裏主生成成功', !!uraResult?.ok],
-            ['裏主生成 userContent 含隐藏名册且不泄露真身/ID', hasHiddenBlock(uc1)],
-            ['找到裏帖用于盖楼', !!uraThread],
-            ['裏盖楼(G2)生成成功', !!g2Result?.ok],
-            ['裏盖楼 userContent 同样含隐藏名册且不泄露', !!uraThread && hasHiddenBlock(uc2)],
-            ['隐藏名册位于 [帖子] 之后、【本帖的主題】之前', !!uraThread && rosterAt > bodyAt && (topicAt < 0 || rosterAt < topicAt)],
-        ];
-        await store.wipeWorld(wk);
-        return out;
-    }
-
-    // ⑥ 旧数据兼容:手工种一个没有 displayName 的旧住民 + 一帖(作者是它)+ 一条 anon 楼,
-    //    渲染不能抛错,且照旧退回旧式 handle #短ID / anon 的 ID: 展示。
-    async function assertLegacyResidentRenderCompat() {
+    // ① 旧账本:板块/实名住民/表板帖/实名楼/挂在表板帖上的匿名楼与草稿都不出现;旧的匿名帖照常显示,
+    //    其中混进来的实名楼被折掉;旧表板帖不亮红点、不推论坛时钟、不能盖楼、不进生成材料。
+    async function assertLegacyOmoteDataHidden() {
         const wk = `__m13_assert_legacy_${Date.now()}`;
-        await store.addEntry({ worldKey: wk, sourceFloor: 0, app: 'forum', type: 'board', payload: { boardId: 'b_old', name: '旧板', desc: '' } });
-        await store.addEntry({ worldKey: wk, sourceFloor: 0, app: 'forum', type: 'resident', payload: { residentId: 'r_old', handle: '旧网名', persona: '', castName: '旧' } });
-        await store.addEntry({
-            worldKey: wk, sourceFloor: 0, app: 'forum', type: 'forum_thread',
-            payload: { threadId: 't_old_seed', boardId: 'b_old', title: '旧世界的老帖子', authorId: 'r_old', body: '旧文本', worldTime: 1000 },
-        });
-        await store.addEntry({
-            worldKey: wk, sourceFloor: 1, app: 'forum', type: 'forum_reply',
-            payload: { threadId: 't_old_seed', anon: { key: 'ox', name: '名無しさん' }, body: '旧匿名回复', worldTime: 1100 },
-        });
+        await store.setOwner(wk, 'テスト主人');
+        const add = (type, payload, sourceFloor = 0) => store.addEntry({ worldKey: wk, sourceFloor, app: 'forum', type, payload });
+        await add('board', { boardId: 'b_old', name: '旧板块名', desc: '' });
+        await add('resident', { residentId: 'r_old', displayName: '実名さん', handle: '実名さん', affiliation: '営業二課', persona: '', castName: '旧真身', kind: 'member' });
+        await add('forum_thread', { threadId: 't_old_omote', boardId: 'b_old', title: '旧表板的帖子', authorId: 'r_old', body: '旧文本', worldTime: 9000 });
+        await add('forum_reply', { threadId: 't_old_omote', authorId: 'r_old', body: '旧実名回复', worldTime: 9100 });
+        await add('forum_reply', { threadId: 't_old_omote', anon: { key: 'ox', name: '名無しさん' }, body: '旧表板里的匿名回复', worldTime: 9200 });
+        await add('forum_draft', { draftId: 'fd_old', threadId: 't_old_omote', text: '旧表板草稿', worldTime: 9300 });
+        await add('forum_thread', { threadId: 't_old_ura', side: 'ura', title: '旧匿名帖', anon: { key: 'a', name: '名無し' }, body: '', worldTime: 1000 });
+        await add('forum_reply', { threadId: 't_old_ura', authorId: 'r_old', body: '混进来的実名楼', worldTime: 1100 });
+        await add('forum_reply', { threadId: 't_old_ura', anon: { key: 'b', name: '名無し' }, body: '正常的名無し楼', worldTime: 1200 });
         const folded = foldWorld(await store.getEntriesForWorld(wk));
-        const thread = folded.forumThreads.get('t_old_seed');
-        let html = '';
-        let threw = false;
+        const ura = folded.forumThreads.get('t_old_ura');
+        let html = '', threw = false;
         try {
-            html = renderForumThreadHtml({ thread, world: folded, busy: false, forumNow: folded.worldClock || Date.now() });
-        } catch (e) {
-            threw = true;
-            console.error('[M13 断言⑥]', e);
-        }
+            html = renderForumListHtml({ world: folded, busy: false })
+                + renderForumThreadHtml({ thread: ura, world: folded, busy: false, forumNow: folded.worldClock || Date.now() });
+        } catch (e) { threw = true; console.error('[M13 断言①]', e); }
+        const seenAll = { 'forum:t_old_ura': Number.MAX_SAFE_INTEGER };
+        const rOld = await generator.continueForumThread(ctx, store, forumOpts(wk, { threadId: 't_old_omote', count: 3 }));
+        capturedUraUserContent = null;
+        const rGen = await generator.generateMoreForum(ctx, store, forumOpts(wk));
+        const uc = capturedUraUserContent || '';
         const out = [
+            ['fold:只剩旧匿名帖,旧表板帖(含只挂着旧楼的壳)不在', folded.forumThreads.size === 1 && !!ura && !folded.forumThreads.has('t_old_omote')],
+            ['fold:不再折出住民与板块', !('residents' in folded) && !('boards' in folded)],
+            ['fold:匿名帖里混进来的实名楼被折掉,名無し楼保留', ura.replies.length === 1 && ura.replies[0].body === '正常的名無し楼'],
             ['渲染不抛错', !threw],
-            ['含旧式「旧网名 #」', html.includes('旧网名 #')],
-            ['含 anon 的「ID:」', html.includes('ID:')],
+            ['渲染:旧匿名帖照常显示', html.includes('旧匿名帖') && html.includes('正常的名無し楼')],
+            ['渲染:不出现旧表板帖、实名、所属、板块名、真身、实名楼', !/旧表板的帖子|実名さん|営業二課|旧板块名|旧真身|混进来的実名楼|旧実名回复|旧表板里的匿名回复|旧表板草稿/.test(html)],
+            ['论坛时钟只看匿名帖(旧表板帖更晚的时刻不计入)', folded.forumNow === 1200],
+            ['红点:匿名帖看过之后不再亮(旧表板帖不算未读)', hasUnseenInApp('forum', folded, {}) === true && hasUnseenInApp('forum', folded, seenAll) === false],
+            ['旧表板帖不能盖楼(no_thread)', rOld?.ok === false && rOld?.error === 'no_thread'],
+            ['主生成材料不含旧表板数据', !!rGen?.ok && !!uc && uc.includes('旧匿名帖') && !/旧表板的帖子|実名さん|旧板块名|旧真身/.test(uc)],
         ];
         await store.wipeWorld(wk);
         return out;
     }
 
-    // ⑦ 论坛重来:种表帖 + 裏帖 + 住民 + 板块 + 所属后调 deleteForumThreadsOnly,fold 后
-    //    forumThreads/residents/boards 应清空(M14 起板块一起清),community 应保留,两个水位复位为 -1。
+    // ② 论坛重来:帖子/回复/草稿/外号表与旧的住民/板块条目清空,缓存的舞台清掉、水位复位;
+    //    主人的日常所属(community 条目)保留;用户填的场景文字保留、场景的推断结果清掉。
     async function assertForumRestart() {
         const wk = `__m13_assert_restart_${Date.now()}`;
         await store.addEntry({
             worldKey: wk, sourceFloor: 0, app: 'world', type: 'community',
             payload: { name: 'テスト組織', kind: 'org', desc: '', slug: 'test-org', officialName: '', titles: '', worldBrief: '' },
         });
-        await store.addEntry({ worldKey: wk, sourceFloor: 0, app: 'forum', type: 'board', payload: { boardId: 'b_r', name: '重来前的板块', desc: '' } });
-        await store.addEntry({
-            worldKey: wk, sourceFloor: 0, app: 'forum', type: 'resident',
-            payload: { residentId: 'r_r', displayName: '重来前', handle: '重来前', affiliation: '', persona: '', castName: '重来前', kind: 'member' },
-        });
-        await store.addEntry({
-            worldKey: wk, sourceFloor: 0, app: 'forum', type: 'forum_thread',
-            payload: { threadId: 't_r_omote', boardId: 'b_r', title: '重来前的表帖', authorId: 'r_r', body: '', worldTime: 1000 },
-        });
-        await store.addEntry({
-            worldKey: wk, sourceFloor: 0, app: 'forum', type: 'forum_thread',
-            payload: { threadId: 't_r_ura', title: '重来前的裏帖', anon: { key: 'k', name: '名無し' }, body: '', side: 'ura', worldTime: 1000 },
-        });
-        await store.setWatermark(wk, 'forum', 5);
+        const add = (type, payload) => store.addEntry({ worldKey: wk, sourceFloor: 0, app: 'forum', type, payload });
+        await add('board', { boardId: 'b_r', name: '重来前的板块', desc: '' });
+        await add('resident', { residentId: 'r_r', displayName: '重来前', handle: '重来前', affiliation: '', persona: '', castName: '重来前', kind: 'member' });
+        await add('forum_thread', { threadId: 't_r_omote', boardId: 'b_r', title: '重来前的表帖', authorId: 'r_r', body: '', worldTime: 1000 });
+        await add('forum_thread', { threadId: 't_r_ura', title: '重来前的匿名帖', anon: { key: 'k', name: '名無し' }, body: '', side: 'ura', worldTime: 1000 });
+        await add('forum_draft', { draftId: 'fd_r', threadId: 't_r_ura', text: '重来前的草稿', worldTime: 1100 });
+        await add('forum_alias', { who: '重来前的人', alias: '重来前的外号' });
         await store.setWatermark(wk, 'forumUra', 5);
+        await store.setForumStage(wk, { name: '氷上界隈', scope: 'public' });
+        const before = foldWorld(await store.getEntriesForWorld(wk));
         await store.deleteForumThreadsOnly(wk);
-        const folded = foldWorld(await store.getEntriesForWorld(wk));
+        const entries = await store.getEntriesForWorld(wk);
+        const folded = foldWorld(entries);
+        const stageAfter = await store.getForumStage(wk);
+
+        // 带场景的世界:场景文字保留,场景的推断结果清掉(下次刷新按现行规则重推)
+        const wk2 = `__m13_assert_restart_scene_${Date.now()}`;
+        await store.setForumScene(wk2, 'テスト学園');
+        await store.setForumSceneCommunity(wk2, 'テスト学園', { name: 'テスト学園', scope: 'inner' });
+        await store.deleteForumThreadsOnly(wk2);
+        const fs2 = await store.getForumScene(wk2);
         const out = [
+            ['重来前:匿名帖与外号表都在', before.forumThreads.size === 1 && before.forumAliases.size === 1],
             ['forumThreads 清空', folded.forumThreads.size === 0],
-            ['residents 清空', folded.residents.size === 0],
-            ['boards 已清空', folded.boards.size === 0],
-            ['community 仍在', !!folded.community],
-            ['watermark forum 复位为 -1', await store.getWatermark(wk, 'forum') === -1],
+            ['外号表清空', folded.forumAliases.size === 0],
+            ['账本里不再有任何 app===forum 的条目(含旧住民/板块)', !entries.some(e => e.app === 'forum')],
+            ['日常所属(community)仍在', !!folded.community],
             ['watermark forumUra 复位为 -1', await store.getWatermark(wk, 'forumUra') === -1],
+            ['缓存的舞台清掉', stageAfter === null],
+            ['场景文字保留、场景的推断结果清掉', fs2?.scene === 'テスト学園' && fs2?.community === null],
         ];
         await store.wipeWorld(wk);
+        await store.wipeWorld(wk2);
         return out;
     }
 
@@ -1819,13 +1715,8 @@
         out.textContent = '运行中…';
         setChromeLanguage('ja_zh'); // 断言里的界面词期望按日文档写;手机下次渲染时会按设置改回去
         const sections = [
-            ['1. 表主生成(実名制)', await assertForumOmoteRealNameMain()],
-            ['2. user 硬防线(ゲスト)', await assertUserSideHardLineOnGuest()],
-            ['3. 渲染(実名+所属+ゲスト)', await assertForumOmoteRenderRealName()],
-            ['4. 表盖楼(実名制)', await assertForumOmoteContinueRealName()],
-            ['5. 裏材料:表板実名名册隐藏投影', await assertUraSeesOmoteRosterHidden()],
-            ['6. 旧数据兼容', await assertLegacyResidentRenderCompat()],
-            ['7. 论坛重来', await assertForumRestart()],
+            ['1. 旧账本里的表板帖与实名住民不再出现', await assertLegacyOmoteDataHidden()],
+            ['2. 论坛重来', await assertForumRestart()],
         ];
         let allPass = true;
         const lines = [];
@@ -1849,7 +1740,7 @@
 
     // ── M14 §6:断言面板。①②共用同一个临时世界(同一世界连调三次:首次登记→追加与补员→挖尽);
     //    ③新开一个临时世界验证 allowUserContact:true 时 user 硬防线放行;④侧信道捕获
-    //    capturedOmoteSystemPrompt/capturedUraSystemPrompt(同 capturedUraUserContent 的先例);
+    //    capturedUraSystemPrompt(同 capturedUraUserContent 的先例);
     //    ⑤⑥是纯渲染/常量断言,不碰账本。──
 
     // ①②通讯录初始化 + 追加与补员:同一个临时世界连调三次生成。
@@ -1932,54 +1823,32 @@
         return out;
     }
 
-    // ④ 帖数点单(表/裏):generateMoreForum/generateMoreForumUra 传 count 时 {{THREAD_COUNT_RULE}}
-    //    换成「N 个新帖」,不传时落默认档——各自开临时世界跑,验证完即清。
+    // ④ 帖数点单:generateMoreForum 传 count 时 {{THREAD_COUNT_RULE}} 换成「N 个新帖」,不传时落默认档
+    //    ——各自开临时世界跑,验证完即清。
     async function assertThreadCountRule() {
         const out = [];
 
-        const wk1 = `__m14_assert_tc_omote_n_${Date.now()}`;
-        await store.setOwner(wk1, 'テスト主人');
-        capturedOmoteSystemPrompt = null;
-        await generator.generateMoreForum(ctx, store, {
-            worldKey: wk1, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false, count: 5,
-        });
-        const sp1 = capturedOmoteSystemPrompt || '';
-        out.push(['表·count:5 → systemPrompt 含「 5 个新帖」', sp1.includes(' 5 个新帖')]);
-        out.push(['表·count:5 → systemPrompt 不含未替换的 {{', !sp1.includes('{{')]);
-        await store.wipeWorld(wk1);
-
-        const wk2 = `__m14_assert_tc_omote_default_${Date.now()}`;
-        await store.setOwner(wk2, 'テスト主人');
-        capturedOmoteSystemPrompt = null;
-        await generator.generateMoreForum(ctx, store, {
-            worldKey: wk2, floorWindow: 0, profileId: null, customApi: { enabled: false },
-            owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false,
-        });
-        const sp2 = capturedOmoteSystemPrompt || '';
-        out.push(['表·不传 count → systemPrompt 含默认档「2〜4 个新帖」', sp2.includes('2〜4 个新帖')]);
-        await store.wipeWorld(wk2);
-
-        const wk3 = `__m14_assert_tc_ura_n_${Date.now()}`;
+        const wk3 = `__m14_assert_tc_n_${Date.now()}`;
         await store.setOwner(wk3, 'テスト主人');
         capturedUraSystemPrompt = null;
-        await generator.generateMoreForumUra(ctx, store, {
+        await generator.generateMoreForum(ctx, store, {
             worldKey: wk3, floorWindow: 0, profileId: null, customApi: { enabled: false },
             owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false, count: 4,
         });
         const sp3 = capturedUraSystemPrompt || '';
-        out.push(['裏·count:4 → systemPrompt 含「 4 个新帖」', sp3.includes(' 4 个新帖')]);
+        out.push(['count:4 → systemPrompt 含「 4 个新帖」', sp3.includes(' 4 个新帖')]);
+        out.push(['count:4 → systemPrompt 不含未替换的 {{', !!sp3 && !sp3.includes('{{')]);
         await store.wipeWorld(wk3);
 
-        const wk4 = `__m14_assert_tc_ura_default_${Date.now()}`;
+        const wk4 = `__m14_assert_tc_default_${Date.now()}`;
         await store.setOwner(wk4, 'テスト主人');
         capturedUraSystemPrompt = null;
-        await generator.generateMoreForumUra(ctx, store, {
+        await generator.generateMoreForum(ctx, store, {
             worldKey: wk4, floorWindow: 0, profileId: null, customApi: { enabled: false },
             owner: 'テスト主人', language: 'ja', excludeTags: '', allowUserContact: false,
         });
         const sp4 = capturedUraSystemPrompt || '';
-        out.push(['裏·不传 count → systemPrompt 含默认档「2〜3 个新帖」', sp4.includes('2〜3 个新帖')]);
+        out.push(['不传 count → systemPrompt 含默认档「2〜3 个新帖」', sp4.includes('2〜3 个新帖')]);
         await store.wipeWorld(wk4);
 
         return out;
@@ -1998,10 +1867,11 @@
     // ⑥ 契约与路由:提示词常量断言,不碰账本。
     function assertPromptContracts() {
         return [
-            ['PROMPT_F 含「手机里的内部掲示板」', generator.PROMPT_F.includes('手机里的内部掲示板')],
-            ['PROMPT_F 含「実名雑談板」', generator.PROMPT_F.includes('実名雑談板')],
-            ['PROMPT_F 不含「グループウェア」', !generator.PROMPT_F.includes('グループウェア')],
-            ['PROMPT_G 含「内部掲示板上这个帖子的后续」', generator.PROMPT_G.includes('内部掲示板上这个帖子的后续')],
+            ['实名表板的提示词与入口已撤(PROMPT_F/PROMPT_G/generateMoreForumUra 不再导出)', generator.PROMPT_F === undefined && generator.PROMPT_G === undefined && generator.generateMoreForumUra === undefined],
+            ['PROMPT_F2 含路由词「手机里常看的匿名掲示板」、不含「续写」', generator.PROMPT_F2.includes('手机里常看的匿名掲示板') && !generator.PROMPT_F2.includes('续写')],
+            ['PROMPT_G2 含路由词「匿名掲示板上这个帖子的后续」', generator.PROMPT_G2.includes('匿名掲示板上这个帖子的后续')],
+            ['PROMPT_F2/G2 都含 {{PUBLIC_RULE}} 与 {{ROMANCE_BASE}} 占位', ['PROMPT_F2', 'PROMPT_G2'].every(k => generator[k].includes('{{PUBLIC_RULE}}') && generator[k].includes('{{ROMANCE_BASE}}'))],
+            ['PUBLIC_RULE 是导出的常量,定义了公开事件与私密剧情', typeof generator.PUBLIC_RULE === 'string' && generator.PUBLIC_RULE.includes('公开事件') && generator.PUBLIC_RULE.includes('私密剧情')],
             ['PROMPT_A 含「家族群 3〜6 人」', generator.PROMPT_A.includes('家族群 3〜6 人')],
             ['PROMPT_R 含「手机通讯录」', generator.PROMPT_R.includes('手机通讯录')],
             ['PROMPT_F2 含「{{THREAD_COUNT_RULE}}」', generator.PROMPT_F2.includes('{{THREAD_COUNT_RULE}}')],
@@ -2009,9 +1879,9 @@
             ['PROMPT_B 含「{{relation}}」', generator.PROMPT_B.includes('{{relation}}')],
             ['PROMPT_A 不再写「首次可推断 2〜4 位初始化」', !generator.PROMPT_A.includes('首次可推断')],
             // v0.24.2:认知只进不退(真机上出现过:第 11 章开的帖到第 20 章续楼,住民还当误会没解开)。
-            ['PROMPT_F2/G2/F/G 都含「认知只进不退」', ['PROMPT_F2', 'PROMPT_G2', 'PROMPT_F', 'PROMPT_G'].every(k => generator[k].includes('认知只进不退'))],
-            ['裏盖楼材料【本帖的主題】带开帖时刻与现在(需先跑 M12 ③)', !capturedUraG2UserContent || (capturedUraG2UserContent.includes('开帖时刻') && capturedUraG2UserContent.includes('现在:'))],
-            ['裏主生成材料不含【主人已在私密处流露的心境】(需先跑 M12)', !capturedUraUserContent || (!capturedUraUserContent.includes('主人已在私密处流露的心境') && !capturedUraUserContent.includes('主人独处时的真实想法'))],
+            ['PROMPT_F2/G2 都含「认知只进不退」', ['PROMPT_F2', 'PROMPT_G2'].every(k => generator[k].includes('认知只进不退'))],
+            ['盖楼材料【本帖的主題】带开帖时刻与现在(需先跑 M12 ③)', !capturedUraG2UserContent || (capturedUraG2UserContent.includes('开帖时刻') && capturedUraG2UserContent.includes('现在:'))],
+            ['论坛主生成材料不含【主人已在私密处流露的心境】(需先跑 M12)', !capturedUraUserContent || (!capturedUraUserContent.includes('主人已在私密处流露的心境') && !capturedUraUserContent.includes('主人独处时的真实想法'))],
         ];
     }
 
@@ -2021,63 +1891,47 @@
             setChromeLanguage(lang);
             return {
                 following: chrome('sns.following'), read: chrome('msg.read'), updates: chrome('alm.updates'),
-                guest: authorLabel({ residents: new Map([['r_x', { residentId: 'r_x', displayName: '外部の友人', affiliation: '取引先', kind: 'guest' }]]) }, { authorId: 'r_x' }, 't_x'),
-                tabs: renderForumListHtml({ world: foldWorld([]), busy: false, threadBatch: 3 }),
+                forumList: renderForumListHtml({ world: foldWorld([]), busy: false, threadBatch: 3 }),
             };
         };
         const zh = probe('zh'), ja = probe('ja_zh'), en = probe('en_zh'), unknown = probe('xx'), pureJa = probe('ja'), pureEn = probe('en');
         setChromeLanguage('ja_zh');
         return [
             ['zh:关注中/已读/更新记录', zh.following === '关注中' && zh.read === '已读' && zh.updates === '更新记录'],
-            ['zh:ゲスト 标记显示为「访客」', zh.guest.endsWith(' · 访客')],
-            ['zh:论坛表裏切换含「里」、不含「裏」', zh.tabs.includes('>里<') && !zh.tabs.includes('>裏<')],
+            ['论坛列表三档都没有切换条', [zh, ja, en].every(x => !x.forumList.includes('or-forum-tabs'))],
+            ['论坛的界面词已从词表撤掉(forum.* 取不到)', chrome('forum.ura') === 'forum.ura' && chrome('forum.uraSite') === 'forum.uraSite' && chrome('forum.omote') === 'forum.omote'],
+            ['匿名作者标签:名字 + ID', /^名無し ID:[0-9a-z]{6}$/.test(authorLabel({}, { anon: { key: 'k', name: '名無し' } }, 't_x'))],
             ['ja_zh:フォロー中/既読/更新履歴', ja.following === 'フォロー中' && ja.read === '既読' && ja.updates === '更新履歴'],
-            ['ja_zh:ゲスト 标记不变', ja.guest.endsWith(' · ゲスト')],
             ['en_zh:Following/Read/Update history', en.following === 'Following' && en.read === 'Read' && en.updates === 'Update history'],
-            ['en_zh:ゲスト 标记显示为 Guest', en.guest.endsWith(' · Guest')],
             ['引擎里保留的纯 ja/en 与对应双语档同词', pureJa.following === ja.following && pureEn.following === en.following],
             ['未知语言值落到中文', unknown.following === '关注中'],
             ['表里没有的 key 原样返回', chrome('no.such.key') === 'no.such.key'],
         ];
     }
 
-    // ── v0.25.1(真机:表板刷新后有実名楼出现在裏版;裏版主人草稿比正文冷;消息刷新常常只动一个线程)──
+    // ── v0.25.1:匿名帖底下的旧实名脏楼由 fold 折掉;草稿温度锚正文;消息刷新铺开到多个线程 ──
     async function assertV0251() {
         const wk = `__v0251_assert_${Date.now()}`;
         await store.setOwner(wk, 'テスト主人');
-        // 裏帖种子 + 一条模拟旧版本留下的実名脏楼(fold 应折掉它)+ 一条正常名無し楼
+        // 匿名帖种子 + 一条模拟旧版本留下的実名脏楼(fold 应折掉它)+ 一条正常名無し楼
         await store.addEntry({ worldKey: wk, sourceFloor: 0, app: 'forum', type: 'forum_thread',
             payload: { threadId: 't_seed_ura', side: 'ura', title: '裏帖种子', body: '', worldTime: 1000, anon: { key: 'a', name: '名無し' } } });
         await store.addEntry({ worldKey: wk, sourceFloor: 0, app: 'forum', type: 'forum_reply',
             payload: { threadId: 't_seed_ura', body: '旧版本漏进来的実名楼', worldTime: 1100, authorId: 'r_sato' } });
         await store.addEntry({ worldKey: wk, sourceFloor: 0, app: 'forum', type: 'forum_reply',
             payload: { threadId: 't_seed_ura', body: '正常的名無し楼', worldTime: 1200, anon: { key: 'b', name: '名無し' } } });
-        fixtureFExtraNewReplies = [{ threadId: 't_seed_ura', replies: [{ authorId: 'r_chinatsu', ...withZhBody('表板的人不该出现在裏帖') }] }];
-        fixtureFTopDraft = { threadId: 't_seed_ura', ...withZh('表板草稿不该挂到裏帖') };
-        capturedOmoteUserContent = null;
-        let result;
-        try {
-            result = await generator.generateMoreForum(ctx, store, {
-                worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
-                owner: 'テスト主人', language: 'ja', excludeTags: '',
-            });
-            // 第二次:此时表板已有板块与住民,digest 才会走到「最近的帖子」那一段
-            result = await generator.generateMoreForum(ctx, store, {
-                worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
-                owner: 'テスト主人', language: 'ja', excludeTags: '',
-            });
-        } finally {
-            fixtureFExtraNewReplies = null;
-            fixtureFTopDraft = null;
-        }
+        capturedUraUserContent = null;
+        const result = await generator.generateMoreForum(ctx, store, {
+            worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false },
+            owner: 'テスト主人', language: 'ja', excludeTags: '',
+        });
         const folded = foldWorld(await store.getEntriesForWorld(wk));
         const ura = folded.forumThreads.get('t_seed_ura');
+        const uc = capturedUraUserContent || '';
         const out = [
-            ['表板生成成功', !!result?.ok],
-            ['表板 digest 不含裏帖', !!capturedOmoteUserContent && capturedOmoteUserContent.includes('[帖 ') && !capturedOmoteUserContent.includes('t_seed_ura')],
-            ['表板 newReplies 指向裏帖被丢弃', !!ura && !ura.replies.some(r => r.body.includes('表板的人不该出现在裏帖'))],
-            ['表板顶层 myDraft 指向裏帖被丢弃', !!ura && !ura.myDraft],
-            ['fold 折掉裏帖里的旧実名楼,名無し楼保留', !!ura && !ura.replies.some(r => r.authorId) && ura.replies.some(r => r.body === '正常的名無し楼')],
+            ['论坛生成成功', !!result?.ok],
+            ['材料里列出种子帖、不带旧実名楼', uc.includes('t_seed_ura') && !uc.includes('旧版本漏进来的実名楼')],
+            ['fold 折掉匿名帖里的旧実名楼,名無し楼保留', !!ura && !ura.replies.some(r => r.authorId) && ura.replies.some(r => r.body === '正常的名無し楼')],
             ['PROMPT_F2 草稿温度锚正文', generator.PROMPT_F2.includes('🌡草稿的感情温度与正文里此刻的 TA 一致')],
             ['PROMPT_A 刷新铺开到 3〜5 个线程', generator.PROMPT_A.includes('分布在 3〜5 个线程')],
         ];
@@ -2167,11 +2021,11 @@
             ['1. 通讯录初始化(allowUserContact:false)', initChecks],
             ['2. 追加与补员', topupChecks],
             ['3. user 硬防线开关(allowUserContact:true)', await assertContactsUserSideAllowed()],
-            ['4. 帖数点单(表/裏)', await assertThreadCountRule()],
+            ['4. 帖数点单', await assertThreadCountRule()],
             ['5. 列表渲染(帖数 stepper)', assertForumListThreadBatchRender()],
             ['6. 契约与路由', assertPromptContracts()],
             ['7. 界面词跟随语言档', assertChromeFollowsLanguage()],
-            ['8. v0.25.1 表裏隔离/草稿温度/消息铺开', await assertV0251()],
+            ['8. v0.25.1 旧実名楼折掉/草稿温度/消息铺开', await assertV0251()],
             ['9. v0.28.0 正文里的手机往来落档', await assertStoryMessages()],
             ['10. v0.28.0 主人=user 换边', await assertOwnerIsUser()],
         ];
@@ -2523,19 +2377,16 @@
 
     document.getElementById('m10ExportForumBtn').addEventListener('click', async () => {
         document.getElementById('m10ExportStatus').textContent = '生成中…';
-        const world = {
-            boards: new Map([['b1', { boardId: 'b1', name: '杂谈' }]]),
-            residents: new Map([['r1', { residentId: 'r1', handle: '住民甲' }]]),
-            community: { name: '测试所属' },
-        };
+        const world = { community: { name: '测试舞台' } };
         const now = Date.now();
+        const anon = { key: 'a1', name: '名無し' };
         const thread = {
-            threadId: 't1', boardId: 'b1', title: 'M10 导出管线冒烟帖', body: '这是楼主正文,验证导出管线是否完整跑通。',
-            worldTime: now, authorId: 'r1',
+            threadId: 't1', side: 'ura', title: 'M10 导出管线冒烟帖', body: '这是楼主正文,验证导出管线是否完整跑通。',
+            worldTime: now, anon,
             replies: [
-                { ts: 100, worldTime: now - 30000, body: '一楼回复', authorId: 'r1' },
-                { ts: 200, worldTime: now - 20000, body: '二楼(将被跳选,验证「⋯(略)⋯」)', authorId: 'r1' },
-                { ts: 300, worldTime: now - 10000, body: '三楼回复', authorId: 'r1' },
+                { ts: 100, worldTime: now - 30000, body: '一楼回复', anon },
+                { ts: 200, worldTime: now - 20000, body: '二楼(将被跳选,验证「⋯(略)⋯」)', anon },
+                { ts: 300, worldTime: now - 10000, body: '三楼回复', anon },
             ],
         };
         try {

@@ -11,7 +11,7 @@ import {
 import * as store from '../core/store.js';
 import * as generator from '../core/generator.js';
 import {
-    generateMore, generateContacts, continueThread, generateMoreForum, generateMoreForumUra, continueForumThread,
+    generateMore, generateContacts, continueThread, generateMoreForum, continueForumThread,
     generateMoreSns, continueTweetReplies, generateMoreBrowser,
     generateMoreGallery, generateMoreMemo, generateMoreShop, generateSnsSearch, generateWebSnapshot,
     generateMoreAlmanac, generateAlmanacPage,
@@ -34,7 +34,7 @@ import { renderGalleryListHtml, renderGalleryPhotoHtml, GALLERY_SKIN_URL } from 
 import { renderMemoListHtml, renderMemoNoteHtml, MEMO_SKIN_URL } from '../apps/memo/app.js';
 import { renderShopListHtml, renderShopItemHtml, resolveShopItem, SHOP_SKIN_URL } from '../apps/shop/app.js';
 import { renderAlmanacHomeHtml, renderAlmanacSectionHtml, renderAlmanacItemHtml, ALMANAC_SKIN_URL } from '../apps/almanac/app.js';
-import { chrome, setChromeLanguage } from './chrome.js';
+import { setChromeLanguage } from './chrome.js';
 import { exportWebSnapshot, exportForumThread, exportMessengerThread, exportAlmanacPage } from './exporter.js';
 
 const SHELL_CSS_URL = new URL('./shell.css', import.meta.url).href;
@@ -49,7 +49,7 @@ const DEFAULT_SETTINGS = {
     autoRefresh: false, theme: 'seasalt', showFab: true, allowUserContact: false, language: 'zh', excludeTags: '',
     // 帖内/线程内/推文详情「生成」的点单条数(列表页的「刷新」不受此约束,那是世界自己起涟漪,该冷场就冷场)
     threadReplyBatch: 3, forumReplyBatch: 3, snsReplyBatch: 3,
-    // M14:论坛列表页头部的点单条数——决定一次「刷新」出几个新帖(表裏共用一个数,同 forumReplyBatch
+    // M14:论坛列表页头部的点单条数——决定一次「刷新」出几个新帖(同 forumReplyBatch
     // 是帖内回复的点单、这个是列表页新帖的点单,两者互不相扰)。
     forumThreadBatch: 3,
     customApi: { enabled: false, baseUrl: '', apiKey: '', model: '' },
@@ -136,7 +136,7 @@ function renderNowPlayingHtml(nowPlaying, theme) {
     </div>`;
 }
 
-function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoCommunity = '', capiModels = { loading: false, list: [], error: '' }, romance = null) {
+function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoStage = '', capiModels = { loading: false, list: [], error: '' }, romance = null) {
     return `
         <div class="or-header"><button class="or-back-btn" data-action="back">${ICON_BACK}</button><span class="or-header-title">设置</span></div>
         <div class="or-list">
@@ -189,7 +189,7 @@ function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoC
                     <span class="or-row-label">允许「叙事另一方」登场</span>
                     <button class="or-switch ${s.allowUserContact ? 'on' : ''}" data-action="toggle-field" data-field="allowUserContact"></button>
                 </div>
-                <div class="or-row-note">默认拦下叙事另一方越界混入通讯录/群聊/论坛小号——通常是 user;主人填的是 user 的名字时,另一方就是角色卡上的人物。剧情里两人真正相识、交换过联系方式之后再打开。</div>
+                <div class="or-row-note">默认拦下叙事另一方越界混入通讯录/群聊——通常是 user;主人填的是 user 的名字时,另一方就是角色卡上的人物。剧情里两人真正相识、交换过联系方式之后再打开。</div>
             </div>
             ${romance ? `<div class="or-row with-note">
                 <div class="or-row-main">
@@ -235,15 +235,15 @@ function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoC
                 <div class="or-row-note">从人物设定与正文里再挖一批主人已经认识的人与群,只登记人、不写消息;也会给已有的群补成员。TA 的人际网挖尽时会提示没有。</div>
             </div>
             <div class="or-section-title">论坛场景</div>
-            <div class="or-row-note">论坛以什么地方为主。留空=按主人的所属自动推断${autoCommunity ? `(现在是「${escapeHtml(autoCommunity)}」)` : ''};填了就按你写的来,比如学校、社团、兴趣论坛。只影响论坛,门户与浏览器不变。</div>
+            <div class="or-row-note">论坛是哪个圈子的匿名论坛。留空=自动从故事里找:大家都在关注的那个圈子(一个行业、一项比赛、一个爱好圈),没有的话就是主人平时待的地方${autoStage ? `(现在是「${escapeHtml(autoStage)}」)` : ',第一次刷新论坛时定下来'};填了就按你写的来,比如学校、社团、兴趣论坛。只影响论坛,门户与浏览器不变。</div>
             <div class="or-field"><label>场景(留空=自动)</label><input type="text" data-forum-scene value="${escapeHtml(forumScene)}" placeholder="例:江古田高中 / 侦探交流论坛" spellcheck="false"></div>
             <div class="or-row with-note">
                 <button class="or-row-main or-danger" data-action="forum-scene-apply"><span class="or-row-label">按这个场景重建论坛</span></button>
-                <div class="or-row-note">清空表板与${chrome('forum.uraSite')}的帖子、回复、草稿、名册与板块,下次进论坛「刷新」按新场景重新建板。不可恢复。</div>
+                <div class="or-row-note">清空论坛的帖子、回复与草稿,下次进论坛「刷新」按新场景重新开始。不可恢复。</div>
             </div>
             <div class="or-row with-note">
                 <button class="or-row-main or-danger" data-action="forum-restart"><span class="or-row-label">论坛重来</span></button>
-                <div class="or-row-note">清空表板与${chrome('forum.uraSite')}的帖子、回复、草稿、名册与板块,只保留所属;论坛改版后想让旧世界按新规矩重新开始就点它。不可恢复。</div>
+                <div class="or-row-note">清空论坛的帖子、回复与草稿;没填场景的话,下次「刷新」会重新从故事里找一遍这是哪个圈子的论坛。不可恢复。</div>
             </div>
             <button class="or-row or-danger" data-action="wipe-phone"><span class="or-row-label">抹掉这部手机</span></button>
         </div>`;
@@ -336,19 +336,18 @@ export function createShell(ctx, onExternalChange) {
             return {
                 worldKey: null,
                 world: {
-                    contacts: new Map(), threads: new Map(), boards: new Map(), residents: new Map(), forumThreads: new Map(),
+                    contacts: new Map(), threads: new Map(), forumThreads: new Map(),
                     snsAccounts: new Map(), tweets: new Map(), searches: new Map(), visits: new Map(),
                     photos: [], memos: new Map(),
                     shopOrders: new Map(), cartItems: new Map(),
                     sections: new Map(), almanacItems: new Map(), almanacPages: new Map(),
                 },
-                tip: -1, watermarks: { messenger: -1, forum: -1, forumUra: -1, sns: -1, browser: -1, gallery: -1, memo: -1, shop: -1, almanac: -1 }, seen: {}, starred: {},
+                tip: -1, watermarks: { messenger: -1, forumUra: -1, sns: -1, browser: -1, gallery: -1, memo: -1, shop: -1, almanac: -1 }, seen: {}, starred: {},
             };
         }
-        const [entries, wmMessenger, wmForum, wmForumUra, wmSns, wmBrowser, wmGallery, wmMemo, wmShop, wmAlmanac] = await Promise.all([
+        const [entries, wmMessenger, wmForumUra, wmSns, wmBrowser, wmGallery, wmMemo, wmShop, wmAlmanac] = await Promise.all([
             store.getEntriesForWorld(worldKey),
             store.getWatermark(worldKey, 'messenger'),
-            store.getWatermark(worldKey, 'forum'),
             store.getWatermark(worldKey, 'forumUra'),
             store.getWatermark(worldKey, 'sns'),
             store.getWatermark(worldKey, 'browser'),
@@ -366,7 +365,7 @@ export function createShell(ctx, onExternalChange) {
         const [seen, starred] = await Promise.all([store.getSeenMap(worldKey), store.getStarred(worldKey)]);
         return {
             worldKey, world, tip,
-            watermarks: { messenger: wmMessenger, forum: wmForum, forumUra: wmForumUra, sns: wmSns, browser: wmBrowser, gallery: wmGallery, memo: wmMemo, shop: wmShop, almanac: wmAlmanac },
+            watermarks: { messenger: wmMessenger, forumUra: wmForumUra, sns: wmSns, browser: wmBrowser, gallery: wmGallery, memo: wmMemo, shop: wmShop, almanac: wmAlmanac },
             seen, starred,
         };
     }
@@ -452,7 +451,8 @@ export function createShell(ctx, onExternalChange) {
         if (worldKey !== lastWorldKey) {
             lastWorldKey = worldKey;
             forumSceneDraft = null; // 场景是按世界存的,换了手机草稿作废
-            if (navStack.length > 1) navStack = [{ type: 'grid' }];
+            // 激活页也要清:上一部没认主时停在 setup(栈深 1),换到已认主的手机还留着就会再问一次「属于谁」。
+            if (navStack.length > 1 || navStack[0]?.type === 'setup') navStack = [{ type: 'grid' }];
         }
         const top = navStack[navStack.length - 1];
         const key = screenKey(top);
@@ -477,12 +477,10 @@ export function createShell(ctx, onExternalChange) {
             screenEl.innerHTML = renderSetupHtml(ctx.name2 || '');
         } else if (top.type === 'grid') {
             // 角标 = 有新楼层还没生成余波 ‖ 有生成好但用户还没看过的内容(真手机的角标就是后者)。
-            // M12:forum 多一路——裏サイト有没有「新楼待生成」只在用户已经开过裏之后才算数
-            // (hasUra 判据同 forumUra 水位:用户没开始用裏之前,这个水位永远落后,不能让悬浮球常亮)。
-            const hasUra = [...world.forumThreads.values()].some(t => t.side === 'ura');
+            // 论坛只有一个水位(键名沿用 forumUra,见 core/store.js normalizeWatermarks 的注释)。
             const dots = {
                 messenger: watermarks.messenger < tip || hasUnseenInApp('messenger', world, seen),
-                forum: watermarks.forum < tip || (watermarks.forumUra < tip && hasUra) || hasUnseenInApp('forum', world, seen),
+                forum: watermarks.forumUra < tip || hasUnseenInApp('forum', world, seen),
                 sns: watermarks.sns < tip || hasUnseenInApp('sns', world, seen),
                 browser: watermarks.browser < tip || hasUnseenInApp('browser', world, seen),
                 gallery: watermarks.gallery < tip || hasUnseenInApp('gallery', world, seen),
@@ -513,7 +511,7 @@ export function createShell(ctx, onExternalChange) {
             markSeenAfter = [seenKey, latestTsOfThread(thread)];
         } else if (top.type === 'forum-list') {
             screenEl.innerHTML = renderForumListHtml({
-                world: await forumWorldView(worldKey, world), busy: busy.forum, side: top.side || 'omote', page: top.page || 1, seen, justUpdated,
+                world: await forumWorldView(worldKey, world), busy: busy.forum, page: top.page || 1, seen, justUpdated,
                 threadBatch: settings().forumThreadBatch,
             });
         } else if (top.type === 'forum-thread') {
@@ -646,7 +644,8 @@ export function createShell(ctx, onExternalChange) {
             const forumScene = await store.getForumScene(currentWorldKey());
             // 恋爱线是按聊天存的:没有可用世界时整行不显示
             const romance = currentWorldKey() ? { on: (await store.getRomance(currentWorldKey())) === true } : null;
-            screenEl.innerHTML = renderSettingsHtml(s, profileLabel(s.profileId), owner, busy.messenger, forumSceneDraft ?? (forumScene?.scene || ''), world.community?.name || '', capiModels, romance);
+            const forumStage = await store.getForumStage(currentWorldKey());
+            screenEl.innerHTML = renderSettingsHtml(s, profileLabel(s.profileId), owner, busy.messenger, forumSceneDraft ?? (forumScene?.scene || ''), forumStage?.name || '', capiModels, romance);
         } else if (top.type === 'settings-profile-picker') {
             const s = settings();
             const profiles = ctx.ConnectionManagerRequestService?.getSupportedProfiles?.() || [];
@@ -684,7 +683,7 @@ export function createShell(ctx, onExternalChange) {
         }
         if (appId === 'messenger') navPush({ type: 'messenger-list' });
         else if (appId === 'settings') navPush({ type: 'settings' });
-        else if (appId === 'forum') navPush({ type: 'forum-list', side: 'omote' });
+        else if (appId === 'forum') navPush({ type: 'forum-list' });
         else if (appId === 'sns') navPush({ type: 'sns-tl', tab: 'tl', myRole: 'omote' });
         // M11:内网 lane 撤除后,浏览器不再有常驻卡要补建,进屋就是单纯的 navPush(此前这里要
         // 多跑一步:进屋后立刻补建常驻卡,现在那套机制已经整个撤掉)。
@@ -842,16 +841,13 @@ export function createShell(ctx, onExternalChange) {
     // ── 论坛:独立水位的「刷新」/「生成更多」+ 反悔(单楼倒带同消息工法 / 整帖级联删)。 ──
 
     async function doGenerateMoreForum() {
-        // M12:表裏共用一个「刷新」按钮与同一把 busy.forum 锁,读当前 top.side 决定生成哪一条 lane
-        // ——两条独立水位互不相扰,同 messenger/forum 分家的先例。
-        const isUra = navStack[navStack.length - 1]?.side === 'ura';
         await runGeneration('forum', async ({ worldKey, owner, s }) => {
-            const result = await (isUra ? generateMoreForumUra : generateMoreForum)(ctx, store, {
+            const result = await generateMoreForum(ctx, store, {
                 worldKey, floorWindow: s.floorWindow,
                 profileId: s.profileId || null, customApi: s.customApi, owner, language: s.language,
                 excludeTags: s.excludeTags || '',
                 allowUserContact: !!s.allowUserContact,
-                count: s.forumThreadBatch, // M14:列表页头部的 −/+,表裏共用一个数
+                count: s.forumThreadBatch, // M14:列表页头部的 −/+
             });
             if (result?.ok && result.added > 0) {
                 const top = navStack[navStack.length - 1];
@@ -906,15 +902,6 @@ export function createShell(ctx, onExternalChange) {
         onExternalChange?.();
     }
 
-    // M12:表裏切换——同板块降级前那套过滤态的哲学,只是过滤态,不入栈,不当导航。
-    function doSelectForumSide(side) {
-        const top = navStack[navStack.length - 1];
-        if (top.type !== 'forum-list') return;
-        top.side = side === 'ura' ? 'ura' : 'omote';
-        top.page = 1; // 换 lane=换了一份列表,页码归位
-        render();
-    }
-
     // 论坛翻页(参考 Perigee 论坛分成多页):纯本地渲染,不耗生成。
     // 目标页由按钮 data-page 给绝对值(渲染层按当下帖数钳制过),不做相对增减,反悔删帖后不会漂。
     function doForumPage(page) {
@@ -923,26 +910,6 @@ export function createShell(ctx, onExternalChange) {
         top.page = page;
         pendingScroll = { fallback: 'top', key: screenKey(top) }; // 新一页从头看起
         render();
-    }
-
-    // 改組(任务书-M5 §5):旧式(全世界型)论坛一次性清空重建,按主人的所属重新初始化。
-    // 同「抹掉这部手机」的确认方式——先问清楚不可逆的后果,再动手。
-    async function doForumReorganize() {
-        const worldKey = currentWorldKey();
-        if (!worldKey) return;
-        const confirmed = await ctx.callGenericPopup(
-            '改組会清空这个论坛的板块、住民与帖子,按主人的所属重新初始化,不可恢复。确定吗?',
-            ctx.POPUP_TYPE.CONFIRM,
-        );
-        if (confirmed !== ctx.POPUP_RESULT.AFFIRMATIVE) return;
-        await store.deleteForumAll(worldKey);
-        const top = navStack[navStack.length - 1];
-        if (top.type === 'forum-list') {
-            top.side = 'omote'; top.page = 1;
-        }
-        showToast('论坛已清空,点「刷新」按新所属建板');
-        await render();
-        onExternalChange?.();
     }
 
     // ── SNS「Pulsar」:独立水位的「刷新」/「生成回复」+ 反悔(单回复倒带同消息工法 / 整推级联删)。 ──
@@ -1148,10 +1115,12 @@ export function createShell(ctx, onExternalChange) {
         render();
     }
 
-    // 论坛场景(设置里指定)只管论坛:论坛两屏与论坛导出看到的「所属」换成场景的那份,其余 app 不动。
+    // 论坛挂在舞台下(设置里填了论坛场景就是场景那份,没填就是推断后缓存的那份):论坛两屏与论坛导出
+    // 看到的 community 换成舞台,其余 app 仍认日常所属。舞台还没推出来时为 null,标题退回「论坛」。
     async function forumWorldView(worldKey, world) {
         const fs = await store.getForumScene(worldKey);
-        return fs ? { ...world, community: fs.community || null } : world;
+        const stage = fs ? (fs.community || null) : await store.getForumStage(worldKey);
+        return { ...world, community: stage };
     }
 
     async function doForumExportRun() {
@@ -1651,37 +1620,37 @@ export function createShell(ctx, onExternalChange) {
         onExternalChange?.();
     }
 
-    // M13(任务书-M13 §2.4)「论坛重来」,M14(任务书-M14 §2.5)起连板块一起清:设置页里清空
-    // 表板+裏サイト的帖子/回复/草稿/名册/板块,只保留所属——同「抹掉这部手机」的确认方式。
+    // 「论坛重来」:设置页里清空论坛的帖子/回复/草稿/外号表与缓存的舞台推断(store.deleteForumThreadsOnly)
+    // ——同「抹掉这部手机」的确认方式。
     // navStack 里若还停着某个已被清空的帖内页(理论上只有从设置以外的路径才可能出现),一并退回
     // 列表页,不留悬空引用。
     async function doForumRestart() {
         const worldKey = currentWorldKey();
         if (!worldKey) return;
         const confirmed = await ctx.callGenericPopup(
-            `论坛重来?清空表板与${chrome('forum.uraSite')}的帖子、回复、草稿、名册与板块(保留所属),不可恢复。确定吗?`,
+            '论坛重来?清空论坛的帖子、回复与草稿,不可恢复。确定吗?',
             ctx.POPUP_TYPE.CONFIRM,
         );
         if (confirmed !== ctx.POPUP_RESULT.AFFIRMATIVE) return;
         await store.deleteForumThreadsOnly(worldKey);
         for (let i = 0; i < navStack.length; i++) {
-            if (navStack[i].type === 'forum-thread') navStack[i] = { type: 'forum-list', side: 'omote', page: 1 };
+            if (navStack[i].type === 'forum-thread') navStack[i] = { type: 'forum-list', page: 1 };
         }
         showToast('论坛已清空,进论坛点「刷新」重新开始');
         await render();
         onExternalChange?.();
     }
 
-    // 论坛场景:填空存 meta(按世界),清空论坛帖子/名册/板块,下次刷新按新场景推所属、重新建板。
+    // 论坛场景:填空存 meta(按世界),清空论坛帖子与外号表,下次刷新按新场景推舞台、重新开始。
     async function doForumSceneApply() {
         const worldKey = currentWorldKey();
         if (!worldKey) return;
         if (busy.forum) { showToast('论坛正在生成,等它结束再改场景'); return; }
         const input = screenEl.querySelector('input[data-forum-scene]');
         const scene = (input?.value || '').trim();
-        const label = scene ? `「${scene}」` : '自动推断的所属';
+        const label = scene ? `「${scene}」` : '自动找到的圈子';
         const confirmed = await ctx.callGenericPopup(
-            `论坛改按${label}重建?会清空表板与${chrome('forum.uraSite')}的帖子、回复、草稿、名册与板块,不可恢复。确定吗?`,
+            `论坛改按${label}重建?会清空论坛的帖子、回复与草稿,不可恢复。确定吗?`,
             ctx.POPUP_TYPE.CONFIRM,
         );
         if (confirmed !== ctx.POPUP_RESULT.AFFIRMATIVE) return;
@@ -1689,9 +1658,9 @@ export function createShell(ctx, onExternalChange) {
         forumSceneDraft = null;
         await store.deleteForumThreadsOnly(worldKey);
         for (let i = 0; i < navStack.length; i++) {
-            if (navStack[i].type === 'forum-thread') navStack[i] = { type: 'forum-list', side: 'omote', page: 1 };
+            if (navStack[i].type === 'forum-thread') navStack[i] = { type: 'forum-list', page: 1 };
         }
-        showToast(`论坛已清空,进论坛点「刷新」按${label}重新建板`);
+        showToast(`论坛已清空,进论坛点「刷新」按${label}重新开始`);
         await render();
         onExternalChange?.();
     }
@@ -1741,9 +1710,7 @@ export function createShell(ctx, onExternalChange) {
             case 'open-forum-thread': navPush({ type: 'forum-thread', threadId: el.dataset.threadId }); break;
             case 'forum-refresh': doGenerateMoreForum(); break;
             case 'forum-generate-more': doContinueForumThread(); break;
-            case 'forum-select-side': doSelectForumSide(el.dataset.side); break;
             case 'forum-page': doForumPage(parseInt(el.dataset.page, 10)); break;
-            case 'forum-reorganize': doForumReorganize(); break;
             case 'open-sns-tweet': navPush({ type: 'sns-tweet', tweetId: el.dataset.tweetId }); break;
             case 'open-sns-profile': navPush({ type: 'sns-profile', accountId: el.dataset.accountId }); break;
             case 'sns-refresh': doGenerateMoreSns(); break;

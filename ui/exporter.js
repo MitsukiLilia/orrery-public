@@ -66,10 +66,9 @@ ${footer ? `<div class="or-export-footer">${escapeHtml(footer)}</div>` : ''}
 // selectedSeqs:null=默认全选;否则 Set,元素是楼层的 r.ts(number)或固定字符串 'op'。
 // 楼号用原始 iF 序号(遍历完整 thread.replies,只在选中时才拼进输出),跳选也不重排。
 export function buildForumExportHtml({ thread, world, selectedSeqs }) {
-    const board = world.boards?.get(thread.boardId);
-    // M12:裏サイト的帖子没有板块——boardName 为空时用「裏サイト」替代,boardHead/footer 两处
-    // 板名位天然一起换上(下面都是读 boardName 这一个变量,不必分两处判断 thread.side)。
-    const boardName = board?.name || (thread.side === 'ura' ? chrome('forum.uraSite') : '');
+    // 论坛没有板块(M16):板名位写这块板所属的舞台名(调用方传进来的 world.community 就是舞台),
+    // boardHead/footer 两处都读 boardName 这一个变量;舞台还没推出来时两处都省略。
+    const boardName = world.community?.name || '';
     const includeOp = selectedSeqs === null || selectedSeqs.has('op');
 
     const boardHead = boardName ? `<div class="or-export-forum-board">${escapeHtml(boardName)}</div>` : '';
@@ -105,7 +104,7 @@ export function buildForumExportHtml({ thread, world, selectedSeqs }) {
         </div>`;
     });
 
-    const footerParts = [boardName || world.community?.name || '', Number.isFinite(thread.worldTime) ? formatFullTime(thread.worldTime) : ''].filter(Boolean);
+    const footerParts = [boardName, Number.isFinite(thread.worldTime) ? formatFullTime(thread.worldTime) : ''].filter(Boolean);
     const footer = footerParts.join(' · ');
 
     return `<div class="or-export-forum">

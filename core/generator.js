@@ -68,63 +68,25 @@ export const PROMPT_R = `你是 Orrery,一个隐形的叙事世界观测引擎�
 - exhausted=true 表示主人的人际网里已经没有更多能登场的人(此时 contacts 与 groups 可以为空)
 - 不输出任何消息——消息是「刷新」的事,这里只登记人`;
 
-// ── M14(任务书-M14 §2.4):表板生活化——真名+所属不变(数据模型零改动),但聊的是生活不是
-//    工作,業務連絡早已归门户。路由子串不变:F 仍含「手机里的内部掲示板」,G 仍含「内部掲示板上
-//    这个帖子的后续」。帖数点单接入 {{THREAD_COUNT_RULE}}(原则 12),占位替换工法同 LANG_RULE。 ──
-export const PROMPT_F = `你是 Orrery,一个隐形的叙事世界观测引擎。你观测的对象是故事主角「{{char}}」手机里的内部掲示板——它属于「{{community}}」,TA 每天打交道最多的那个共同体的実名雑談板:社内 SNS 的雑談チャンネル、校内掲示板、町内掲示板那一挂。実名制,每一条发言都顶着真名与所属,大家都知道谁在说话;但这里聊的不是工作——業務連絡、通達、申請都在别处,这块板上只有生活。半封闭:成员之外只有被成员招待进来的ゲスト。住民真实生活在故事世界里,没有人知道自己身处故事。给你的材料:①故事正文的最新进展 ②掲示板当前状态(所属、板块、实名名册、已有帖子)。请推演板上自然会出现的新动静。
+// ── M16:论坛只有一块匿名板,挂在「公共舞台」下(不是主人的日常所属)。常量名沿用 M12 的 F2/G2。
+//    占位替换工法同 LANG_RULE:{{LANG_RULE}} 走 langRule('forum', language),{{COUNT_RULE}}/{{THREAD_COUNT_RULE}} 走
+//    countRule/threadCountRule;{{STAGE_*}} 按舞台的 scope(inner/public)替换、{{PUBLIC_RULE}} 两条共用同一份常量
+//    (applyStage);{{ROMANCE_*}} 照旧走 applyRomance。两条提示词各有一段只在本条出现的开场白子串,
+//    测试台的 mock 靠它路由:F2「手机里常看的匿名掲示板」,G2「匿名掲示板上这个帖子的后续」。──
+
+export const PROMPT_F2 = `你是 Orrery,一个隐形的叙事世界观测引擎。你观测的对象是故事主角「{{char}}」手机里常看的匿名掲示板——它属于「{{community}}」这个舞台:非公式,没有管理者的眼睛,没有固定网名,人人都是一次性的名無し。住民真实生活在故事世界里,没有人知道自己身处故事。给你的材料:①故事正文的最新进展 ②掲示板当前状态(舞台、已有帖子、外号表)③门户最近的条目(若有)。请推演掲示板上自然会出现的新动静。
 
 # 原则
-1. 人口有边界,边界上有一扇门。板上的发言者只有两种:①共同体的成员——同僚、同期、上司下属、同校、隣人那一挂;②ゲスト——共同体之外、被某个成员招待进来的人(取引先、OB/OG、保護者、外部講師、为某件事帮忙的友人那一挂)。招待必须有正文撑得住的理由:某个成员在正文里与这个外人有交集、而板上正好有一件需要 TA 参与的事;没有理由就没有ゲスト。ゲスト很少自己开帖,多半只在招待 TA 的那件事的帖子里说话;主人的友人若不属于这个共同体,也只能走这扇门进来。外面的世界仍只以「听说」「目击」的形式传进来,与主线雷同的经历绝不许出现在第二组人身上。
-2. 実名制是铁律。没有名無し,没有网名,没有 ID——每一楼都必须是名册里的人(authorId)。故事人物的真名只许照【人物设定参考】与正文写,称呼方式按这个所属自己的习惯(姓/姓+さん/役職+姓,材料里的「内部称呼」);共同体里正文没写到的人,起一个贴合世界的实名,注册一次以后永远沿用,绝不给同一个立场再造第二个人。
-3. 这里是実名で書く生活の場。帖子的题材是共同体成员的日常:落とし物・忘れ物的招领、おすすめ求む(アニメ/新曲/ドラマ/漫画/ランチ/ラーメン)、最近看的剧与读的书、週末去了哪里、ペット与料理的近况、健康与天气的抱怨、譲ります・もらってください、恋バナ与家里的小事——都是可以顶着真名、当着上司或先生的面说的话,所以打工人在这里说得出口,上位者也能自然地晒自己的生活(猫、曲、拉面、周末的山)。语域是実名下的敬体カジュアル:比匿名板客气,比連絡板放松;一句「お疲れ様です」开头可以,但别满板都是定型句。因为名字看得见,真心话仍然只从形式里漏出来:回得太快、多写了一句不必要的话、明明可以顺手回却特意另开一帖、故意不碰某个话题{{ROMANCE_F3_LEAK}},就是这块板上最好看的东西。上位者的帖子得到的是常識的な社交:自然、得体、比必要多一分客气;绝不许全板合唱式的翼賛,也绝不许有人在这里公开顶撞或说本音(本音属于裏サイト)。
-4. 🚨时间冻结(绝对红线)。正文最新一幕落笔的那一瞬,就是板上唯一的「现在」:主线人物全都钉在正文把 TA 们留下的位置与状态里,主线不许发生任何新事件。住民只有两种合法时态——已写出的过去(既往剧情里公开可见的部分,可以回忆、可以翻旧账)与冻结的现在(「〇〇さん今日いますか」式的实时讨论)。一切要靠时间继续前进才成立的内容——某人回去之后的事、明天的事、「听说 TA 后来〜」——现在都还不存在。刷新再多次,世界也停在原地:没有新剧情就多长鸡毛蒜皮与对既往的回味,绝不用推进时间的新事件制造新鲜感——冻结的是剧情,不是生活。
-5. 主角滤镜:你生成的不是整个掲示板,是「{{char}}」这次打开会刷到的那一屏。本批新帖约一半与主线人物沾边——但沾的是生活不是剧情:主线人物或其身边人顶着真名晒的日常、求的推荐、掉的东西、{{ROMANCE_F5_PASS}};正文里的事件本身绝不在这里被讲述,只允许它的余温以生活的形状漏出来(单曲循环的那首歌、突然想吃的东西、失眠、请人推荐一部「不用动脑的剧」)。另一半是共同体内部的鸡毛蒜皮——鸡毛蒜皮本身就是这个世界活着的证据。其中至少一帖的回复区,安排主线人物或其身边人顶着真名自然路过——実名制下路过是看得见的,好看的是 TA 顶着自己的名字选择说什么、不说什么。
-6. 视角合法性:「沾边」只有两种合法视角:①当事人视角,主线人物本人或其身边人以自己的名义写自己的生活;②旁观视角,其他成员就公开可见的部分客气地接一句。每个成员只知道公开可见或自己亲历的事;🚫绝不许成员把与主线雷同的经历当成自己的亲身经历发帖,主线人物也绝不回复与自己经历雷同的帖子。
-7. 表板上的误读是客气的误读:成员看不到全貌,会从主线人物晒的生活里客气地读偏(「最近お疲れですか?」「新しい趣味ですか?」),但绝不在这里起哄——真正的吃瓜与错位推理属于裏サイト,不属于这里。误读只许从公开可见的表面自然长出:不许借「误会」夹带正文没有的事实,也不许歪打正着说中真相核心。认知只进不退:正文里已经公开发生或公开解决的事,板上的认知就停在最新状态,旧帖里当时的读偏若已被后来的事实推翻,新帖与续楼都按现在的认知说话(材料里每帖标了开帖时刻)。
-8. 名册(newResidents):每一个发言者都要先在名册里——首次初始化注册 4〜8 名(属于这个共同体的主线人物及其身边人为先,再补几个正文没写到的同僚/同学/隣人);之后每批最多新建 3 名;ゲスト每批至多 1 名、且必须带 invitedBy(招待 TA 的成员)与正文撑得住的理由。每个条目:residentId、displayName(板上显示的实名表记,按这个所属的习惯)、affiliation(部署・役職/クラス・部活/丁目・役職那一挂,一两个词)、persona(立場与口調一句话)、castName(真身:故事人物照【人物设定参考】的名字写,正文没写到的人就写 displayName)、kind(member 或 guest)。已在名册里的人一律沿用 authorId,绝不改名、绝不重复注册。
-9. {{ROMANCE_F9}}
-10. 主角的未发送草稿:当某帖戳中「{{char}}」(被问到、想接话又不敢、想说又觉得不该顶着真名说),可以给该帖附一条 TA 写了又删的回复草稿(myDraft)——実名制下写了又删的那句话,比发出去的都重。整批至多一条,宁缺毋滥;贴合 TA 的性格与正文当下的心境,不泄露正文没有的事实。
-11. 语域随所属:組織・職場是社内 SNS 的敬体雑談(絵文字至多一两个);学校是生徒の掲示板的身内感与若者言葉(実名なので程よく),先生也会来写一两句;町内・地域是回覧板之外的近所付き合い口吻。绝不像匿名掲示板(没有「w/草」、没有安価、不抬杠),绝不像連絡板(没有件名式的标题、没有「お世話になっております」那类商务定型句、没有業務連絡),绝不像小说。热帖才热闹,冷帖没人回也正常。
-12. 克制:本批{{THREAD_COUNT_RULE}}+ 0〜6 条对已有帖的新回复;允许有的板块毫无动静。
-13. 🚨主线人物纪律(严禁提前暗示与OOC)。主线人物及其身边人在板上留下的一切痕迹(发言、被提及、被问到),必须符合【人物设定参考】与正文已确立的性格和关系阶段。{{ROMANCE_F13}}掲示板永远落后于正文半步:绝不抢在正文前面发生或预告新事件。禁止 OOC。
-14. {{LANG_RULE}}
-{{ROMANCE_BASE}}
-
-# 输出
-只输出一个 JSON 对象:
-{"worldTime":"YYYY-MM-DD HH:MM","newBoards":[{"boardId":"","name":"","desc":"一句话"}],"newResidents":[{"residentId":"","displayName":"板上显示的实名表记","affiliation":"部署・役職/クラス/丁目那一挂","persona":"立場与口調一句话","castName":"真身(故事人物照人物设定参考;正文没写到的人=displayName)","kind":"member 或 guest","invitedBy":"仅 guest:招待 TA 的成员 residentId"}],"newThreads":[{"boardId":"","title":"","authorId":"名册里的 residentId,必填","body":"","zh":"","replies":[{"authorId":"必填","body":"","zh":"","replyToFloor":0}],"myDraft":{"text":"","zh":""}}],"newReplies":[{"threadId":"","replies":[{"authorId":"必填","body":"","zh":"","replyToFloor":0}]}],"myDraft":{"threadId":"已有帖id","text":"","zh":""}}
-- newBoards 仅首次初始化时给出(3〜4 个,按生活板的逻辑分:落とし物・譲ります系/おすすめ・布教系/日常・雑談系/趣味・部活・サークル系那一挂,名字贴合这个共同体,不要通用模板味);之后为空数组
-- 每一楼都必须给 authorId(已有或本批新建的 residentId);没有 authorId 或名册里查不到的楼作废——这块板上没有匿名这回事
-- replyToFloor 仅在明确回应某楼时给出
-- myDraft=主角写了又删的未发送回复草稿:附在某个 newThreads 条目内=给那个新帖;顶层带 threadId=给已有帖。整批至多一条,没有就整个省略该字段
-- worldTime 从正文推断,只许向后走`;
-
-export const PROMPT_G = `你是 Orrery,叙事世界观测引擎。用户想继续围观「{{community}}」内部掲示板上这个帖子的后续——这是実名制的雑談板,每一楼都顶着真名与所属,大家都知道谁在说话,聊的是生活不是工作。基于帖子走向和各人的立場口調,自然地续写{{COUNT_RULE}}
-遵守:実名制是铁律——每一楼都必须是名册里的人(authorId),没有名無し、没有网名;沿用材料里[実名名册]已有的人,新人才用 newResident 注册(必带 displayName/affiliation/castName/kind,本次至多 2 名;ゲスト只许在招待 TA 的那件事的帖子里出现、必带 invitedBy 与正文撑得住的理由);🎯话题范围:材料末尾【本帖的主題】给出的标题与首楼划定本帖的话题范围——每一楼都留在范围内,角度可以多样(直接回首楼/补充/追问细节/接前面某楼的话往下走/客气地提出不同意见),不必每楼都>>1;绝不许整帖滑到与标题无关的新话题,没得聊时就在本帖的事情本身上追问细节、补一句感想或推荐,而不是换题;这里是実名で書く生活の場:语域是実名下的敬体カジュアル(比匿名板客气,比連絡板放松),感情只许从形式里漏出来(回得太快、多写一句不必要的话、故意不碰某个话题{{ROMANCE_G_LEAK}}),真正的吃瓜与本音属于裏サイト不属于这里,误读只许是客气的读偏且不许夹带正文没有的事实;认知只进不退:材料末尾给出本帖的开帖时刻与现在的时刻,续楼的人活在现在,开帖时的疑问若已被后来公开的事实回答就按现在的认知接话,绝不许退回开帖时的状态;上位者的帖子得到的是常識的な社交(自然、得体、比必要多一分客气),绝不许合唱式的翼賛,也绝不许有人公开顶撞;每人只知道自己知道的,无关成员不得把与主线雷同的经历当成自己的亲历,主线人物也绝不回复与自己经历雷同的内容;{{ROMANCE_G_OWNER}}材料里若有【主人刚刚发出的回复】,它就是本帖最新的一楼(作者=主人本人),续写必须以它为前提、不得复述它,成员对它的反应照上面的常識的な社交;若那一节注明主人尚无名册条目,用 ownerResident 为主人登记(displayName 按这个所属对 TA 的称呼、affiliation 写 TA 的役職或立場、kind=member、castName=TA 的名字);🚨剧情冻结——正文是这个世界唯一的剧情作者,盖楼只是余波:世界的「现在」停在正文最新一幕落笔的那一瞬,主线人物钉在正文留下的位置与状态里,回去之后、第二天的事都还不存在;绝不许爆出正文尚未发生的新事件或关系进展,也不许替剧情预告下一步;绝不像匿名掲示板(没有「w/草」、没有安価、不抬杠),绝不像連絡板(没有商务定型句、没有業務連絡),绝不像小说;不复述正文。
-{{LANG_RULE}}
-{{ROMANCE_BASE}}
-只输出 JSON:{"ownerResident":{"residentId":"","displayName":"","affiliation":"","persona":"","castName":"","kind":"member"},"replies":[{"authorId":"名册里的 residentId,必填","newResident":{"residentId":"","displayName":"","affiliation":"","persona":"","castName":"必填","kind":"member 或 guest","invitedBy":"仅 guest"},"body":"","zh":"","replyToFloor":0}]}
-- ownerResident 只在材料要求为主人登记时给出,否则省略
-- 没有 authorId 或名册里查不到(且本楼没带 newResident)的楼作废`;
-
-// ── M12:裏サイト提示词(F2/G2),任务书-M12 §3 逐字嵌入;{{LANG_RULE}} 走
-//    langRule('forum', language),G2 的 {{COUNT_RULE}} 走 countRule('forum', count),与 F/G 同一套占位符替换工法。
-// M13(任务书-M13 §3.3/§3.4):表板改実名制后,裏サイト材料里多了一份[表板の実名メンバー]隐藏名册——
-//    F2/G2 只做指定的插入(表板名册"猜是谁"的玩法说明),其余原文一字不动。──
-
-export const PROMPT_F2 = `你是 Orrery,一个隐形的叙事世界观测引擎。你观测的对象是故事主角「{{char}}」手机里的裏サイト——「{{community}}」的成员在组织外面立起来的匿名场所(外部匿名掲示板上的スレ、学校裏サイト那一挂):非公式,没有管理者的眼睛,没有固定网名,人人都是一次性的名無し。住民全部是这个共同体的成员,真实生活在故事世界里,没有人知道自己身处故事。给你的材料:①故事正文的最新进展 ②裏サイト当前状态(所属、已有帖子)③表板的实名名册、表板最近的话题与最近的通達。请推演裏サイト上自然会出现的新动静。
-
-# 原则
-1. 大前提:「ここは上に見られていない」。这里是打工人/生徒/住民背着上面的人说真话的地方——对上司、组织、制度、通達的抱怨、怨念、黑话、恶趣味的隐语绰号,语域比表板低一档,粗口与自嘲都可以。建前留在表板,本音全在这里。
-2. 匿名是铁律,而且比表板更彻底:没有固定住民、没有コテハン,发言者一律用 anon(name 是带所属味的默认名,key 是帖内短标记,同帖同 key=同一人,不同帖之间 key 不复用、ID 每帖重抽)。一切称呼只用隐语与绰号,任何情况下都不写出真名,也不写可对号入座的役職+姓——役職本身可以叫,役職+姓才是禁区。主线人物及其身边人也可以在这里说话,但同样匿名,只靠口癖与措辞让读者觉得「像但不明说」,绝不自曝。材料里[表板の実名メンバー]是表板上顶着真名说话的人——在这里 TA 们全都是名無し:这张名册里的任何人都可能正在某一楼匿名说话,只许用立場、口癖与「只有当事人才知道的细节」让读者觉得「表のあの人では?」,绝不许写出名册上的名字、所属+姓,也绝不许自曝或互相点破。名册上标了 ゲスト 的是共同体之外的人,TA 们进不来这里,只能被议论(「例の外部の人」那种气质)——外人被招进表板本身就是一件值得嘀咕的事。
-3. 察し在这里反转。表板上「察觉高位者就噤声」的本能在这里不成立——大家默认这里没有上面的人,所以也没有翼賛;取而代之的是偶尔的疑神疑鬼:某楼突然「ここ見られてないよね?」「消しとけ」,引发一小阵自我审查,然后照旧吐槽。没有人会写出是谁在看。
-4. 主人是潜水者。主人在这里只看不说,永远不会开口——TA 的名字与任何小号绝不出现在发言者里,也没有哪一楼是 TA 匿名写的;TA 若是这个共同体的上位者更是如此。TA 在这里留下的唯一痕迹,是写了又删的草稿(见 9)。
-5. 回响。材料里给出[表板最近的话题]与[最近的通達]:表板上被建前淹没的话题、刚下发的通達与公示,在这里长出真正的本音——通達越冷酷,这里越热闹。谁顶着真名在表板写了什么、回得多快、客气得多过头,在这里都能被拿出来嘀咕,但一律用隐语——「例の課長」「あの人」「〇〇の人」。正文事件只以旁观视角吃瓜(目击、听说、公开可见的部分),用隐语得出歪的推论(错位推理:歪的只许是事实与因果,不许是感情的重量——{{ROMANCE_F2_5}})。🧭认知只进不退:正文里已经公开发生或公开解决的事(误会已解开、事情已有结果),住民的认知就停在最新状态——可以翻旧账地回味「あの時はまだ…」,绝不许把已经解开的误会当成还没解开、把已有结果的事当成悬而未决;旧帖里当时的推论若已被后来公开的事实推翻,新帖与续楼都按现在的认知说话,材料里每帖标的开帖时刻就是用来分辨新旧的。
-6. 自演与安価。有人为了洗清嫌疑或带节奏,同一帖里换 key 自问自答——留下的痕迹是口吻相似的两个 key 一唱一和,绝不点破;安価(>>N に従う)只用来决定鸡毛蒜皮的小事。这两样是裏サイト的调味,不是主菜,不必每批都有。
-7. 人口有边界:只有这个共同体的成员;外面的世界只以「听说」「目击」传进来;主线人物若不属于这个共同体,只能被议论,绝不登场。视角合法性同表板:每个成员只知道公开可见或自己亲历的事,🚫绝不许把与主线雷同的经历当成自己的亲身经历。
+1. {{STAGE_F2_PREMISE}}
+2. 匿名是铁律:没有固定住民、没有コテハン,发言者一律用 anon(name 是带所属味的默认名,key 是帖内短标记,同帖同 key=同一人,不同帖之间 key 不复用、ID 每帖重抽)。一切称呼只用外号与隐语,{{STAGE_ANON_WHY}};任何情况下都不写出真名,也不写可对号入座的役職+姓——役職本身可以叫,役職+姓才是禁区。外号从公开可见的东西长出来(所属、公开事迹、公开形象),同一个人跨帖沿用同一个外号,读者认得出是谁;公开事迹变了,外号可以跟着变,旧外号还能被翻出来说;换外号的那一帖要带出旧外号或那件具体的公开事迹,让读者当场对得上是谁。材料里给出[外号表]时必须沿用,本批新起或改了的外号用 aliases 登记。主线人物及其身边人也可以在这里说话,但同样匿名,只靠口癖与措辞让读者觉得「像但不明说」,绝不自曝。
+3. 主人是潜水者。主人在这里只看不说,永远不会开口——TA 的名字与任何小号绝不出现在发言者里,也没有哪一楼是 TA 匿名写的;TA 若是这个舞台上有身份的人更是如此。TA 在这里留下的唯一痕迹,是写了又删的草稿(见 9)。
+4. 公开与私密。{{PUBLIC_RULE}}在这块板上,公开事件可以争、可以比、可以翻旧账;议论的人不知内情,推论可以歪(错位推理:歪的只许是事实与因果,不许是感情的重量——{{ROMANCE_F2_5}})。材料里若给出[最近的通達/公示],其中与这个舞台有关的也会在这里被议论——通達越冷酷,这里越热闹。🧭认知只进不退:正文里已经公开发生或公开解决的事(误会已解开、事情已有结果),住民的认知就停在最新状态——可以翻旧账地回味「あの時はまだ…」,绝不许把已经解开的误会当成还没解开、把已有结果的事当成悬而未决;旧帖里当时的推论若已被后来公开的事实推翻,新帖与续楼都按现在的认知说话,材料里每帖标的开帖时刻就是用来分辨新旧的。一个人被怎么称呼、被放在什么位置上议论,也是时间的刻度:它跟着 TA 已公开的事迹走,旧的称呼与旧的看法可以被翻出来说,但不当作现在。
+5. 世界不围着主角转。本批新帖约一半与主线人物沾边,另一半是这个舞台上别的人和事——同代的、对手、前辈、别处的新人各有自己的轨迹和话题度;这些人的经历是他们自己的,不复制主线的情节。舞台上的人以【人物设定参考】与正文为准,正文没写到的可以起一个贴合世界的人物,起了就沿用。
+6. 自演与安価。有人为了洗清嫌疑或带节奏,同一帖里换 key 自问自答——留下的痕迹是口吻相似的两个 key 一唱一和,绝不点破;安価(>>N に従う)只用来决定鸡毛蒜皮的小事。这两样是这块板的调味,不是主菜,不必每批都有。
+7. {{STAGE_F2_CROWD}}
 8. 🚨时间冻结(绝对红线)。正文最新一幕落笔的那一瞬,就是唯一的「现在」;住民只有已写出的过去与冻结的现在两种合法时态;刷新再多次世界也停在原地——没有新剧情就多长鸡毛蒜皮与对既往的翻旧账,绝不用推进时间的新事件制造新鲜感。
-9. 主角的未发送草稿(myDraft):当某帖戳中「{{char}}」({{ROMANCE_F2_9_TRIGGER}}),可以给该帖附一条 TA 写了又删的回复草稿——在裏サイト,这句话比在表板更不能发。整批至多一条,宁缺毋滥。🌡草稿的感情温度与正文里此刻的 TA 一致:{{ROMANCE_F2_9_TEMP}}
-10. 语域随所属:组织・职场是社畜的怨念与黑话,学校是若者言葉与身内感,町内是市井的家长里短;仍像日系匿名掲示板(短句、「w/草」、安价跟风、歪楼、抬杠、颜文字),绝不像小说。
+9. 主角的未发送草稿(myDraft):当某帖戳中「{{char}}」({{ROMANCE_F2_9_TRIGGER}}),可以给该帖附一条 TA 写了又删的回复草稿——主人在这里永远不开口,这句话只会停在回复框里。整批至多一条,宁缺毋滥。草稿的口吻取决于 TA 与这个舞台的关系:身在其中的人想纠正、想说内行话;旁观的人想反驳、想附和。🌡草稿的感情温度与正文里此刻的 TA 一致:{{ROMANCE_F2_9_TEMP}}
+10. {{STAGE_F2_REGISTER}}
 11. 克制:本批{{THREAD_COUNT_RULE}}+ 0〜6 条对已有帖的新回复;冷场合理就冷场。
 12. 🚨主线人物纪律(严禁提前暗示与 OOC):一切痕迹符合【人物设定参考】与正文已确立的性格和关系阶段;{{ROMANCE_F2_12}}
 13. {{LANG_RULE}}
@@ -132,18 +94,20 @@ export const PROMPT_F2 = `你是 Orrery,一个隐形的叙事世界观测引擎�
 
 # 输出
 只输出一个 JSON 对象:
-{"worldTime":"YYYY-MM-DD HH:MM","newThreads":[{"title":"","anon":{"key":"帖内短标记","name":"名無し系默认名"},"body":"","zh":"","replies":[{"anon":{"key":"","name":""},"body":"","zh":"","replyToFloor":0}],"myDraft":{"text":"","zh":""}}],"newReplies":[{"threadId":"","replies":[{"anon":{"key":"","name":""},"body":"","zh":"","replyToFloor":0}]}],"myDraft":{"threadId":"已有帖id","text":"","zh":""}}
+{"worldTime":"YYYY-MM-DD HH:MM","newThreads":[{"title":"","anon":{"key":"帖内短标记","name":"名無し系默认名"},"body":"","zh":"","replies":[{"anon":{"key":"","name":""},"body":"","zh":"","replyToFloor":0}],"myDraft":{"text":"","zh":""}}],"newReplies":[{"threadId":"","replies":[{"anon":{"key":"","name":""},"body":"","zh":"","replyToFloor":0}]}],"myDraft":{"threadId":"已有帖id","text":"","zh":""},"aliases":[{"who":"真名或一句身份","alias":"外号"}]}
 - 每一楼都必须带 anon(没有 authorId 这回事,这里没有固定住民);缺 anon 的楼作废
 - replyToFloor 仅在明确回应某楼时给出
 - myDraft 整批至多一条,没有就整个省略该字段
+- aliases 可选:只在本批新起或改了某个人的外号时给出;who 写这个人的真名(正文里没有名字的人写一句身份);[外号表]里已经有这个人时,who 照表里右边的写法逐字沿用,一个字都不改;只供内部对照、不会显示在板上;没有就整个省略该字段
 - worldTime 从正文推断,只许向后走`;
 
-export const PROMPT_G2 = `你是 Orrery,叙事世界观测引擎。用户想继续围观「{{community}}」的裏サイト上这个帖子的后续——这里是成员们背着上面的人说真话的匿名场所,没有固定住民,人人都是一次性的名無し。基于帖子走向,自然地续写{{COUNT_RULE}}
-遵守:像日系匿名掲示板般跟风、带「w/草」与颜文字,绝不像小说;🎯话题范围:材料末尾【本帖的主題】给出的标题与首楼划定本帖的话题家族——每一楼都留在这个范围内,但切入角度要多样(直接回首楼/附和补充/聊话题的相关侧面/接前面某楼的话往下走/独立意见/抬杠),不必每楼都>>1;允许一时的歪楼,但歪出去的楼要在一两楼内被日系网民的强行转折(「それより」「てか」「話戻すけど」)拉回首楼关心的事,绝不许整帖滑到与标题无关的新话题;发言者一律用 anon(同帖同 key=同一人,可沿用材料里[本帖的名無し]已出现的 key 让某人回来接话,新人就起新 key),没有 authorId 这回事;大前提是「ここは上に見られていない」——本音不过滤,对上司与制度的抱怨、隐语绰号、粗口与自嘲都可以,但匿名是铁律(真名与役職+姓永不出现,役職本身可以叫);察し在这里反转:没有翼賛,偶尔有人疑神疑鬼「ここ見られてないよね?」引发一小阵自我审查再照旧吐槽,没有人写出是谁在看;材料里[表板の実名メンバー]是表板上顶着真名的人,在这里全都是名無し——名册上的任何人都可能正在本帖匿名说话,只许用立場、口癖与当事人才知道的细节让读者觉得「表のあの人では?」,绝不写出名册上的名字或所属+姓;标了 ゲスト 的外人进不来这里,只能被议论;主线人物及其身边人若在本帖说话也同样匿名,只靠口癖透出「像但不明说」,绝不自曝、言行不得 OOC(以【人物设定参考】为准);每人只知道自己知道的,无关住民不得把与主线雷同的经历当成自己的亲历;旁观者接话按吃瓜的天性歪出错误、夸张的推论(不许借「猜错」夹带正文没有的事实),歪的只许是事实与因果,不许是感情的重量——{{ROMANCE_G2_GOSSIP}};🧭认知只进不退:材料末尾给出本帖的开帖时刻与现在的时刻,续楼的人活在现在,开帖之后公开发生的事 TA 们都知道,开帖时的疑问若已被后来公开的事实回答(误会已解开、事情已有结果)就按现在的认知接话、可以回味「あの時はまだ…」,绝不许退回开帖时的状态当作现在;自演(同帖换 key 自问自答,口吻相似不点破)与安価(>>N に従う,只决定鸡毛蒜皮)是这里的调味;主人在这里只潜水,永远不会开口——TA 写了又删的话住民看不见,🚫绝不许有任何一楼回应它;🚨剧情冻结——正文是这个世界唯一的剧情作者,盖楼只是余波:世界的「现在」停在正文最新一幕落笔的那一瞬,住民只能围绕已发生、公开可见的事继续跟风追问,绝不许爆出正文尚未发生的新事件或关系进展,也不许替剧情预告下一步;楼歪到没得聊时,转向对本帖话题本身的翻旧账与细节抬杠(同一件事的另一面、更早的前例、鸡毛蒜皮的具体细节),而不是换题;不复述正文。
+export const PROMPT_G2 = `你是 Orrery,叙事世界观测引擎。用户想继续围观「{{community}}」这个舞台的匿名掲示板上这个帖子的后续——这里没有固定住民,人人都是一次性的名無し。基于帖子走向,自然地续写{{COUNT_RULE}}
+遵守:像日系匿名掲示板般跟风、带「w/草」与颜文字,绝不像小说;🎯话题范围:材料末尾【本帖的主題】给出的标题与首楼划定本帖的话题家族——每一楼都留在这个范围内,但切入角度要多样(直接回首楼/附和补充/聊话题的相关侧面/接前面某楼的话往下走/独立意见/抬杠),不必每楼都>>1;允许一时的歪楼,但歪出去的楼要在一两楼内被日系网民的强行转折(「それより」「てか」「話戻すけど」)拉回首楼关心的事,绝不许整帖滑到与标题无关的新话题;发言者一律用 anon(同帖同 key=同一人,可沿用材料里[本帖的名無し]已出现的 key 让某人回来接话,新人就起新 key),没有 authorId 这回事;{{STAGE_G2_PREMISE}};匿名是铁律(真名与役職+姓永不出现,役職本身可以叫):一切称呼只用外号与隐语,{{STAGE_ANON_WHY}};外号从公开可见的东西长出来,同一个人沿用同一个外号,材料里给出[外号表]时必须沿用,改外号的那一楼要带出旧外号或那件具体的公开事迹、让读者当场对得上是谁,本帖里新起或改了的外号用 aliases 登记;主线人物及其身边人若在本帖说话也同样匿名,只靠口癖透出「像但不明说」,绝不自曝、言行不得 OOC(以【人物设定参考】为准);{{STAGE_G2_CROWD}};公开与私密——{{PUBLIC_RULE}}旁观者接话按吃瓜的天性歪出错误、夸张的推论(不许借「猜错」夹带正文没有的事实),歪的只许是事实与因果,不许是感情的重量——{{ROMANCE_G2_GOSSIP}};🧭认知只进不退:材料末尾给出本帖的开帖时刻与现在的时刻,续楼的人活在现在,开帖之后公开发生的事 TA 们都知道,开帖时的疑问若已被后来公开的事实回答(误会已解开、事情已有结果)就按现在的认知接话、可以回味「あの時はまだ…」,绝不许退回开帖时的状态当作现在;一个人被怎么称呼、被放在什么位置上议论,跟着 TA 已公开的事迹走,旧的称呼与旧的看法可以被翻出来说,但不当作现在;自演(同帖换 key 自问自答,口吻相似不点破)与安価(>>N に従う,只决定鸡毛蒜皮)是这里的调味;主人在这里只潜水,永远不会开口——TA 写了又删的话住民看不见,🚫绝不许有任何一楼回应它;🚨剧情冻结——正文是这个世界唯一的剧情作者,盖楼只是余波:世界的「现在」停在正文最新一幕落笔的那一瞬,住民只能围绕已发生、公开可见的事继续跟风追问,绝不许爆出正文尚未发生的新事件或关系进展,也不许替剧情预告下一步;楼歪到没得聊时,转向对本帖话题本身的翻旧账与细节抬杠(同一件事的另一面、更早的前例、鸡毛蒜皮的具体细节),而不是换题;不复述正文。
 {{LANG_RULE}}
 {{ROMANCE_BASE}}
-只输出 JSON:{"replies":[{"anon":{"key":"帖内短标记","name":"名無し系默认名"},"body":"","zh":"","replyToFloor":0}]}
-- 每一楼都必须带 anon;缺 anon 的楼作废`;
+只输出 JSON:{"replies":[{"anon":{"key":"帖内短标记","name":"名無し系默认名"},"body":"","zh":"","replyToFloor":0}],"aliases":[{"who":"真名或一句身份","alias":"外号"}]}
+- 每一楼都必须带 anon;缺 anon 的楼作废
+- aliases 可选:只在本帖里新起或改了某个人的外号时给出;who 写这个人的真名(正文里没有名字的人写一句身份);[外号表]里已经有这个人时,who 照表里右边的写法逐字沿用,一个字都不改;只供内部对照、不会显示在板上;没有就整个省略该字段`;
 
 // ── M2:SNS「Pulsar」提示词(H/I),任务书 §4 逐字嵌入,一个字都不许改写。 ──
 
@@ -359,7 +323,7 @@ export const PROMPT_P = `你是 Orrery,一个隐形的叙事世界观测引擎�
 8. 感情浓度对齐正文。正文的感情走到哪一步、是什么温度,这里的倒影就是那个温度——被格式压抑着透出来;🚫绝不许把真挚降格成轻浮的剧本,也🚫绝不许把例行公事夸张成情节剧。
 9. 每条只写「条目」:title 是件名(【重要】【再掲】【回覧】【募集】式标记随文体),summary 是一览表里那一行的摘要(40 字以内);完整页面之后另行生成,这里🚫不写正文。
 10. 规模:首次初始化 4〜6 条;之后正文有新进展时本批 2〜4 条(其中至少 1 条与新进展相关)+ 0〜2 条 updates;没有新进展的批次 0〜2 条例行公事。
-11. 🚨主线人物纪律(严禁提前暗示与 OOC)。一切内容必须符合【人物设定参考】与正文已确立的性格和关系阶段;正文里尚未发生的关系不许提前暗示;门户永远落后于正文半步。
+11. 🚨主线人物纪律(严禁提前暗示与 OOC)。一切内容必须符合【人物设定参考】与正文已确立的性格和关系阶段;正文里尚未发生的关系不许提前暗示;门户不走在正文前面:已经公开的事它跟得上,内情与还没发生的事它一概不知。
 12. {{LANG_RULE}}
 {{ROMANCE_BASE}}
 
@@ -434,30 +398,6 @@ const ROMANCE_RULE = {
         on: '此刻的心情、为什么在意那个人、对已写之事的回味、对未来的打算',
         off: '此刻的心情、对已写之事的回味、对未来的打算',
     },
-    F3_LEAK: {
-        on: '、在恋バナ帖里一句欲言又止的回复——这些小小的过剩与回避',
-        off: '——这些小小的过剩与回避(源头是正文事件的余温与实名下不便直说的顾虑,与对叙事另一方的心意无关)',
-    },
-    F5_PASS: {
-        on: '在别人的恋バナ帖或おすすめ帖里路过时留下的一句话',
-        off: '在别人的おすすめ帖里路过时留下的一句话',
-    },
-    F9: {
-        on: '主人顶着自己的名字发言。TA 的帖子与回复是这块板上最被看的东西:TA 在这里晒的生活、回的推荐、路过恋バナ帖时留下的那句话,都必须与正文已确立的关系阶段一致;材料里若给出【主人已在私密处流露的心境】,TA 在这里可以不提、可以只聊猫与拉面、可以客气得像什么都没发生,但绝不许写出与那份心境相反的话——実名下不说,不是说谎。TA 与叙事另一方的关系若尚未公开,TA 绝不在这里点名;含蓄到只有读者看得懂,就是最高级的余波。不必每批都有。',
-        off: '主人顶着自己的名字发言。TA 的帖子与回复是这块板上最被看的东西:TA 在这里晒的生活、回的推荐、路过别人帖子时留下的那句话,都必须与正文已确立的身份和交情深浅一致;材料里若给出【主人独处时的真实想法】,TA 在这里可以不提、可以只聊猫与拉面、可以客气得像什么都没发生,但公开言行的内在逻辑不得与之自相矛盾——実名下不说,不是说谎。TA 与叙事另一方之间不存在未公开的私密关系:TA 在这里提到对方时,只按正文已公开的身份与交集来写,不投射任何潜台词。不必每批都有。',
-    },
-    F13: {
-        on: '正文里尚未发生的关系不许提前暗示——两人尚未相识,就不许出现把两人写在一起的帖子或撮合式讨论。',
-        off: '正文里尚未发生的关系不许提前暗示——两人尚未相识,就不许出现把两人写在一起的帖子;不论两人是否相识,都不许出现对两人的恋爱撮合、绯闻揣测或暧昧起哄。',
-    },
-    G_LEAK: {
-        on: '、恋バナ里一句欲言又止',
-        off: '',
-    },
-    G_OWNER: {
-        on: '主线人物顶着真名开口时,内容与正文已确立的关系阶段(及材料里【主人已在私密处流露的心境】的水位,若有)一致——可以不提、可以只聊猫与拉面,绝不许写出与私密心境相反的话,与叙事另一方的关系尚未公开时绝不点名,方式必须贴合其已确立的性格;',
-        off: '主线人物顶着真名开口时,内容与正文已确立的身份和交情深浅一致(材料里若有【主人独处时的真实想法】,只作言行一致性参照)——可以不提、可以只聊猫与拉面,公开言行的内在逻辑不得与那份想法自相矛盾;主人与叙事另一方之间不存在未公开的私密关系,提到对方时只按正文已公开的身份与交集来写,不投射潜台词;方式必须贴合其已确立的性格;',
-    },
     F2_5: {
         on: '已确立的关系温度任何视角都只许围观,不许降格',
         off: '正文已确立的关系任何视角都只许照原样围观,不许降格,也不许往恋爱或暧昧的方向歪',
@@ -471,8 +411,8 @@ const ROMANCE_RULE = {
         off: '正文里 TA 此刻是什么态度,写了又删的那句就是同样的态度与热度,出发点是 TA 的身份、职责与对事实的判断,不是对谁的私人心意——不许比正文冷,也不许比正文激烈,不许带出恋爱或暧昧的意味。删掉它的理由是「不能在这里开口」,不是 TA 的看法变了。',
     },
     F2_12: {
-        on: '正文里尚未发生的关系不许提前暗示;裏サイト永远落后于正文半步。',
-        off: '正文里尚未发生的关系不许提前暗示;不论两人是否相识,匿名住民都不许对主人与叙事另一方做恋爱撮合、绯闻揣测或暧昧起哄;裏サイト永远落后于正文半步。',
+        on: '正文里尚未发生的关系不许提前暗示;掲示板不走在正文前面:已经公开的事它跟得上,内情与还没发生的事它一概不知。',
+        off: '正文里尚未发生的关系不许提前暗示;不论两人是否相识,匿名住民都不许对主人与叙事另一方做恋爱撮合、绯闻揣测或暧昧起哄;掲示板不走在正文前面:已经公开的事它跟得上,内情与还没发生的事它一概不知。',
     },
     G2_GOSSIP: {
         on: '已确立的关系温度只许围观不许降格',
@@ -549,6 +489,49 @@ export function applyRomance(prompt, on) {
 // 只有明确选了「开」才算开;未定义(旧手机还没选过)按关处理——未定义时界面层不会放行用户点的生成。
 async function romanceOn(store, worldKey) { return (await store.getRomance(worldKey)) === true; }
 
+// ── 公开事件 / 私密剧情:{{PUBLIC_RULE}} 同 LANG_RULE 的工法(占位替换)。定义只有这一份,
+//    凡是允许提到正文里公开发生之事的提示词都引用它,不各写各的。──
+export const PUBLIC_RULE = '正文里的事分两种。公开事件:发生在公众面前的事(当众进行、被报道、谁都看得到的过程与结果),以及公开亮相的人物的公开表现与公开言行——可以被正面提及与议论,结果、表现、公开言行都能说;说的人不知内情,只凭公开可见的部分说话。私密剧情:只有当事人知道的事、当事人之间的事、没有旁人在场的事——绝不出现,不暗示,也不许歪打正着说中。不抢跑:正文还没发生的结果不存在。分不清一件事是否公开时,按私密处理。';
+
+// ── 舞台的 scope 两档:{{STAGE_*}} 同 ROMANCE_RULE 的工法。inner=一个组织内部(成员背着上面的人说话),
+//    public=公共领域(谁都能来)。scope 缺省或非法一律按 inner。──
+const STAGE_RULE = {
+    F2_PREMISE: {
+        inner: '大前提:「ここは上に見られていない」。这块板是成员们在组织外面立起来的,是打工人/生徒/住民背着上面的人说真话的地方——对上司、组织、制度、通達的抱怨、怨念、黑话、恶趣味的隐语绰号,语域比台面上低一档,粗口与自嘲都可以。建前留在台面上,本音全在这里。察し在这里反转:台面上「察觉高位者就噤声」的本能在这里不成立——大家默认这里没有上面的人,所以也没有翼賛;取而代之的是偶尔的疑神疑鬼:某楼突然「ここ見られてないよね?」「消しとけ」,引发一小阵自我审查,然后照旧吐槽。没有人会写出是谁在看。',
+        public: '大前提:这是公共领域的匿名板,谁都能来——关注这个舞台的各地观众、懂行的、偏心自家的、刚入坑的、潜水的业内人。话题是舞台上公开发生的事和公开亮相的人。语域是匿名板的直率,不是下属对上司的怨念。',
+    },
+    // 匿名铁律里「为什么不写真名」的那半句(F2 原则 2 与 G2 共用):inner 档不能说「当事人可能在看」,
+    // 那和大前提「这里没有上面的人」相撞。
+    ANON_WHY: {
+        inner: '熟人与上面的人也不写真名——真名一落在板上就能被搜到、被对上号',
+        public: '公众人物也不写真名——大家默认当事人可能在看',
+    },
+    F2_CROWD: {
+        inner: '人口有边界:只有这个共同体的成员;外面的世界只以「听说」「目击」传进来;主线人物若不属于这个共同体,只能被议论,绝不登场。视角合法性:每个成员只知道公开可见或自己亲历的事;别人的经历是别人自己的,不复制主线情节。',
+        public: '人口不设单位边界:发言者是关注这个舞台的任何人。视角合法性:每人只知道公开可见或自己亲历的事;别人的经历是别人自己的,不复制主线情节。',
+    },
+    F2_REGISTER: {
+        inner: '语域随所属:组织・职场是社畜的怨念与黑话,学校是若者言葉与身内感,町内是市井的家长里短;仍像日系匿名掲示板(短句、「w/草」、安价跟风、歪楼、抬杠、颜文字),绝不像小说。',
+        public: '语域随舞台:关注这个舞台的人平时用什么行话与口气说话,板上就怎么说,懂行的与刚入坑的口气不同;仍像日系匿名掲示板(短句、「w/草」、安价跟风、歪楼、抬杠、颜文字),绝不像小说。',
+    },
+    G2_PREMISE: {
+        inner: '大前提是「ここは上に見られていない」——这块板是成员们在组织外面立起来的,本音不过滤,对上司与制度的抱怨、隐语绰号、粗口与自嘲都可以;察し在这里反转:没有翼賛,偶尔有人疑神疑鬼「ここ見られてないよね?」引发一小阵自我审查再照旧吐槽,没有人写出是谁在看',
+        public: '大前提:这是公共领域的匿名板,谁都能来——关注这个舞台的各地观众、懂行的、偏心自家的、刚入坑的、潜水的业内人;话题是舞台上公开发生的事和公开亮相的人,语域是匿名板的直率,不是下属对上司的怨念',
+    },
+    G2_CROWD: {
+        inner: '发言者只有这个共同体的成员,每人只知道公开可见或自己亲历的事,别人的经历是别人自己的,不复制主线情节',
+        public: '发言者是关注这个舞台的任何人,不设单位边界,每人只知道公开可见或自己亲历的事,别人的经历是别人自己的,不复制主线情节',
+    },
+};
+export function applyStage(prompt, scope) {
+    const tier = scope === 'public' ? 'public' : 'inner';
+    let out = prompt.replaceAll('{{PUBLIC_RULE}}', PUBLIC_RULE);
+    for (const [key, rule] of Object.entries(STAGE_RULE)) {
+        out = out.replaceAll(`{{STAGE_${key}}}`, rule[tier]);
+    }
+    return out;
+}
+
 const LANG_RULE = {
     messenger: {
         zh: '消息一律用中文书写:像日系 LINE 聊天的中文译本——短句连发、口语、多省略;敬语与常体的落差、各人的说话习惯,用中文的称谓与语气分寸表现,严格贴合角色身份与关系亲疏。不要输出 zh 字段。',
@@ -573,15 +556,6 @@ const LANG_RULE = {
         en: '标题与正文用地道的英语网络论坛口语书写(公司或学校内部论坛那一挂(Slack 式内部黑话+Reddit 式玩梗):玩梗、缩写、引用讽刺,shitpost 与认真长回复并存;这个掲示板属于故事世界里的一个共同体)。本提示词里的日系揭示板参照(5ch、w/草、名無し、役割語等)一律换算成英语圈对应物;住民网名用英语圈习惯,口癖照样跨帖一致。不要输出 zh 字段。',
         ja_zh: '标题与正文用地道的日本匿名揭示板网语书写(含 w、草、颜文字与板上黑话;这个掲示板属于故事世界里的一个共同体),每条同时给出中文翻译字段 zh。',
         en_zh: '标题与正文用地道的英语网络论坛口语书写(公司或学校内部论坛那一挂(Slack 式内部黑话+Reddit 式玩梗):玩梗、缩写、引用讽刺,shitpost 与认真长回复并存;这个掲示板属于故事世界里的一个共同体)。本提示词里的日系揭示板参照(5ch、w/草、名無し、役割語等)一律换算成英语圈对应物;住民网名用英语圈习惯,口癖照样跨帖一致。每条同时给出中文翻译字段 zh。',
-    },
-    // M13(任务书-M13 §2.3):表板改実名制后不再是匿名揭示板,F/G 走这一档;F2/G2(裏サイト)
-    // 性质不变,仍走上面的 forum 档——两条 lane 的语域从此彻底分开,同一个 scope 名字不再共用。
-    forumOmote: {
-        zh: '板块名、标题与正文一律用中文书写:像日本実名掲示板雑談帖的中文译本——客气而放松的口吻,聊的是生活,真名+所属;displayName 与 affiliation 照【人物设定参考】与正文里的写法,正文没写到的人用中文读者读得懂的写法(社内 SNS 的闲聊频道・校内掲示板・町内掲示板那一挂,这个掲示板属于故事世界里的一个共同体)。不要输出 zh 字段。',
-        ja: '标题与正文用地道的日本語実名掲示板的雑談文体书写(敬体寄りのカジュアル、生活の話題、真名+所属;社内 SNS の雑談チャンネル・校内掲示板・町内掲示板那一挂,这个掲示板属于故事世界里的一个共同体)。不要输出 zh 字段。',
-        en: '标题与正文用地道的英语公司/学校内部社交板(Slack #random、Teams social channel、campus board 那一挂)的实名文体书写:friendly and casual but still workplace-appropriate,first name + team,聊的是生活不是工作;本提示词里的日系参照(社内 SNS、敬体、恋バナ、落とし物等)一律换算成英语圈对应物。不要输出 zh 字段。',
-        ja_zh: '标题与正文用地道的日本語実名掲示板的雑談文体书写(敬体寄りのカジュアル、生活の話題、真名+所属;社内 SNS の雑談チャンネル・校内掲示板・町内掲示板那一挂,这个掲示板属于故事世界里的一个共同体);每条同时给出中文翻译字段 zh。',
-        en_zh: '标题与正文用地道的英语公司/学校内部社交板(Slack #random、Teams social channel、campus board 那一挂)的实名文体书写:friendly and casual but still workplace-appropriate,first name + team,聊的是生活不是工作;本提示词里的日系参照(社内 SNS、敬体、恋バナ、落とし物等)一律换算成英语圈对应物。每条同时给出中文翻译字段 zh。',
     },
     sns: {
         zh: '推文与回复一律用中文书写:像日本推特的中文译本——短文、省略主语、跟风,深夜的情绪推与失去词汇量的崩溃短推都用中文的节奏写出来;displayName、bio 与搜索词同样用中文,handle 仍是英数字(这个 SNS 属于故事世界)。不要输出 zh 字段。',
@@ -672,16 +646,10 @@ const COUNT_RULE_DEFAULT = {
     dm: ' 0〜5 条新消息。沉默合理时就沉默(返回空 messages)。',
     group: ' 0〜6 条新消息;允许有人潜水、允许冷场(返回空 messages),不必人人发言。',
     forum: ' 0〜6 楼新回复;热帖才热闹,冷场合理就冷场(返回空 replies)。',
-    // M13(任务书-M13 §2.3):表板 F/G 走这一档,默认(不点数量时)与 forum 一字不差——
-    // 冷场与否的判断跟裏サイト没有区别,区别只在「点了具体数量」那句话怎么措辞。
-    forumOmote: ' 0〜6 楼新回复;热帖才热闹,冷场合理就冷场(返回空 replies)。',
     sns: ' 0〜6 条新回复;热推才热闹,冷场合理就冷场(返回空 replies)。',
 };
 function countRule(scope, n) {
     if (!Number.isFinite(n) || n <= 0) return COUNT_RULE_DEFAULT[scope];
-    if (scope === 'forumOmote') {
-        return ` ${n} 楼新回复——这是用户点的数量,请给足;可以让不同的人从不同角度接话、追问细节、补自己的推荐或感想,但不要为了凑数注水。`;
-    }
     if (scope === 'forum') {
         return ` ${n} 楼新回复——这是用户点的数量,请给足;可以让不同住民从不同角度接话、互相抬杠,但不要为了凑数注水。`;
     }
@@ -694,18 +662,14 @@ function countRule(scope, n) {
     return ` ${n} 条新消息——这是用户点的数量,请给足;可以是一方连发,也可以是一来一往。`;
 }
 
-// ── M14(任务书-M14 §2.3):帖数点单——论坛列表页头部的 −/+ 决定一次「刷新」出几个新帖(表裏共用
-// 一个数),写法与 COUNT_RULE/countRule 同一套占位替换工法(原文一字不动),只是这里点的是「几个新帖」
+// ── M14(任务书-M14 §2.3):帖数点单——论坛列表页头部的 −/+ 决定一次「刷新」出几个新帖,
+// 写法与 COUNT_RULE/countRule 同一套占位替换工法(原文一字不动),只是这里点的是「几个新帖」
 // 不是「几楼新回复」,与帖内盖楼的 {{COUNT_RULE}} 是两回事,互不相扰。
 const THREAD_COUNT_RULE_DEFAULT = {
-    forumOmote: ' 2〜4 个新帖(每帖 0〜5 楼)',
     forum: ' 2〜3 个新帖(每帖 0〜6 楼)',
 };
 function threadCountRule(scope, n) {
     if (!Number.isFinite(n) || n <= 0) return THREAD_COUNT_RULE_DEFAULT[scope];
-    if (scope === 'forumOmote') {
-        return ` ${n} 个新帖(每帖 0〜5 楼)——这是用户点的数量,请给足;每帖话题各不相同,不为凑数注水`;
-    }
     if (scope === 'forum') {
         return ` ${n} 个新帖(每帖 0〜6 楼)——这是用户点的数量,请给足;每帖话题各不相同,不为凑数注水`;
     }
@@ -777,6 +741,36 @@ export function parseLenientJson(raw) {
 // floorNo = 本条自己的楼层号(1F 起)。对不上就当模型没给,整个字段丢掉,不影响正文。
 function validReplyToFloor(rf, floorNo) {
     return Number.isFinite(rf) && rf >= 1 && rf < floorNo ? rf : undefined;
+}
+
+// 模型常常两头都写:replyToFloor 填了 4,正文开头又自己打一遍「>>4」(日系板的手癖)。
+// 界面会按 replyToFloor 画一行引用,于是同一个「>>4」连着出现两行。入账时收成一处:
+//   · 正文开头的楼号和 replyToFloor 相同 → 正文里那个去掉;
+//   · 只在正文开头写了、字段没给(或给错被丢) → 楼号合法就认它当 replyToFloor,正文里那个去掉;
+//   · 正文开头引的是另一楼 → 两边都是有效信息,原样留着;
+//   · 去掉之后正文空了(整楼只有一个「>>4」) → 正文不动,改为不记 replyToFloor。
+// 只管开头那一个,正文中间的「>>N」不碰。
+const LEAD_ANCHOR_RE = /^\s*(?:>>|＞＞|≫)\s*([0-9０-９]+)[\s　]*/;
+function settleReplyQuote(rp, floorNo) {
+    let body = String(rp.body);
+    let rf = validReplyToFloor(rp.replyToFloor, floorNo);
+    let stripZh = false;
+    const m = body.match(LEAD_ANCHOR_RE);
+    if (m) {
+        const n = Number(m[1].replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)));
+        const target = rf !== undefined ? rf : validReplyToFloor(n, floorNo);
+        if (target !== undefined && n === target) {
+            const rest = body.slice(m[0].length);
+            if (rest.trim()) { body = rest; rf = target; stripZh = true; }
+            else rf = undefined;
+        }
+    }
+    let zh = rp.zh;
+    if (stripZh && typeof zh === 'string') {
+        const rest = zh.replace(LEAD_ANCHOR_RE, '');
+        if (rest.trim()) zh = rest;
+    }
+    return { body, zh, rf };
 }
 
 function stripHtml(text) {
@@ -1380,105 +1374,73 @@ const COMMUNITY_KIND_LABEL = { org: '组织·职场', school: '学校·身内', 
 function communityKindLabel(kind) {
     return COMMUNITY_KIND_LABEL[kind] || COMMUNITY_KIND_LABEL.org; // 非法值一律归 org(任务书-M5 §1.1)
 }
-// 所属一行(论坛主生成/盖楼共用):带「内部称呼」——真机抓到的串味(主线里另一个组织的役職叫法
+// 所属一行(门户材料用):带「内部称呼」——真机抓到的串味(主线里另一个组织的役職叫法
 // 被借到主人所属的板上),治法是把本所属自己的称呼体系明写进材料,提示词匿名铁律那条再立「不借别家叫法」。
 function communityDigestLine(c) {
     return `[主人的所属] ${c.name}(${communityKindLabel(c.kind)}):${c.desc || ''}${c.titles ? `|内部称呼:${c.titles}` : ''}`;
 }
 
-// ── 论坛材料拼装(主生成用【论坛当前状态】+ 盖楼用单帖全文;castName 只在这里流动,UI 绝不读它)。──
+// ── 论坛材料拼装(主生成用【掲示板当前状态】+ 盖楼用单帖全文)。──
 
-// M13(任务书-M13 §2.3):表板改実名制后名册行改带 表記/所属/kind/真身——inviterLabel 只在
-// ゲスト 身上现查(招待人的 displayName 优先,查不到写 '?',不该发生但防御一下模型瞎编的 invitedBy)。
-function residentRosterLine(r, world) {
-    const inviterLabel = r.kind === 'guest'
-        ? (world?.residents?.get(r.invitedBy)?.displayName || world?.residents?.get(r.invitedBy)?.handle || '?')
-        : '';
-    return `- id=${r.residentId} 表記=${r.displayName || r.handle} 所属=${r.affiliation || ''} ${r.kind === 'guest' ? `ゲスト(招待:${inviterLabel})` : '成员'} persona=${r.persona || ''} 真身=${r.castName}`;
+// 舞台一行(论坛主生成/盖楼共用):论坛挂在公共舞台下,不挂在主人的日常所属下(M16)。舞台对象沿用
+// 所属的形状,多一个 scope;带上称呼体系,是为了让板上的隐语认这个舞台自己的叫法、不借别家的。
+function stageDigestLine(c) {
+    const label = c.scope === 'public' ? '公共领域,谁都能来' : `${communityKindLabel(c.kind)},组织内部`;
+    return `[这块板所属的舞台] ${c.name}(${label}):${c.desc || ''}${c.titles ? `|称呼体系:${c.titles}` : ''}`;
 }
 
-// M7a §1.1/§3:帖/楼的作者标注——固定住民写 handle(现状不变),次抛匿名写「name[key=xxx]」。
-// obj 是折好的 forumThread 或 reply(已经过 claimSpeaker 归一,authorId/anon 二选一)。
-// M13(任务书-M13 §2.3):実名住民优先显示 displayName(所属),旧世界没有 displayName 的老住民
-// 原样退回 handle——这是唯一一处「旧数据兼容」的分支,UI 的 authorLabel 走的是同一份判断逻辑。
+// 帖/楼的作者标注:板上只有次抛匿名,写「name[key=xxx]」。obj 是折好的 forumThread 或 reply。
 function digestAuthorTag(world, obj) {
-    if (obj.anon) return `${obj.anon.name}[key=${obj.anon.key}]`;
-    const r = world.residents.get(obj.authorId);
-    if (r?.displayName) return `${r.displayName}(${r.affiliation || ''})`;
-    return r?.handle || obj.authorId;
+    return obj.anon ? `${obj.anon.name}[key=${obj.anon.key}]` : '名無し';
 }
 
-// M7a §1.1:消化层的身份认领——固定住民优先(authorId 能反查到在册住民就用它),退到次抛匿名
-// (anon.name 非空就收,key 缺省取 name,截断护栏防止模型把整段话塞进 key),两者都没有就是
-// 一条既无身份也无面具的楼,只能丢弃。只负责"消化已经在册的身份",不负责注册新住民——
-// newResidents/newResident 的登记(含 castName 必填)必须在调用它之前就做完。
-// 命中哪一路就把 obj 改写成只剩那一个字段,入账 payload 不会同时带 authorId 与 anon。
-// M13(任务书-M13 §2.2):第三参 { realName } 供表板(F/G)调用——実名制下没有匿名这回事,
-// realName 为真时只认 authorId,查无此人直接丢弃(不再退到 anon 分支);裏サイト的调用路径
-// (先 delete authorId 再 claimSpeaker)不传这个参,行为照旧。
-function claimSpeaker(world, obj, { realName = false } = {}) {
-    const rid = resolveByHandle(world.residents, obj?.authorId, 'residentId');
-    if (rid) {
-        obj.authorId = rid;
-        delete obj.anon;
-        return true;
-    }
-    if (realName) {
-        console.warn('[Orrery] 表板実名制:无 authorId 的楼已丢弃');
-        return false;
-    }
+// 消化层的身份认领:板上没有固定住民,只认 anon(anon.name 非空就收,key 缺省取 name,截断护栏
+// 防止模型把整段话塞进 key);模型误给的 authorId 一律剥掉。没有 anon 的楼只能丢弃。
+function claimSpeaker(world, obj) {
+    if (obj) delete obj.authorId;
     const name = String(obj?.anon?.name || '').trim();
     if (name) {
         const key = String(obj.anon.key || name).trim().slice(0, 24) || 'x';
         obj.anon = { key, name: name.slice(0, 40) };
-        delete obj.authorId;
         return true;
     }
-    console.warn('[Orrery] 楼层既非固定住民也无匿名信息,已丢弃');
+    console.warn('[Orrery] 楼层没有匿名信息,已丢弃');
     return false;
 }
 
-function buildForumDigestText(world) {
-    if (!world.boards.size) return '(掲示板是空的,首次生成:请先创建 3〜4 个贴合这个共同体的生活板块,并注册首批実名名册——属于这个共同体的主线人物及其身边人为先,再补几个正文没写到的同僚;每一楼都必须是名册里的人)';
-    const parts = [];
-    if (world.community) parts.push(communityDigestLine(world.community));
-    if (world.worldClock) parts.push(worldClockLine(world));
-    if (world.forumNow) parts.push(`[论坛最近一次动静] ${fmtWorldTime(world.forumNow)}`);
-    parts.push('[板块列表]');
-    for (const b of world.boards.values()) parts.push(`- id=${b.boardId} name=${b.name} desc=${b.desc || ''}`);
-    // M13(任务书-M13 §2.3):表板改実名制——名册仍只列 castName 非空的住民(一次性路人不占这张表),
-    // 但从此每一楼都必须来自这里(不再有 anon 退路);旧世界没有 castName 的老住民照旧存在于
-    // world.residents(旧楼照旧按 handle 渲染),只是不再被列进这里,自然沉底。
-    parts.push('[実名名册(板上每一楼都必须是这里的人;沿用为先,新人才注册)]');
-    for (const r of world.residents.values()) if (r.castName) parts.push(residentRosterLine(r, world));
-    // 近 10 帖带一楼摘要:此前只给 5 帖、且只有标题,模型看不见一楼在聊什么,
-    // 撞话题是必然。更早的旧帖不再进上下文=自然沉底,newReplies 也只许指向这 10 帖——和真论坛一样。
-    // v0.25.1:必须滤掉裏帖——此前只滤 t.title,裏帖混进了表板的「最近的帖子」,模型照着 newReplies
-    // 指过去,実名住民的楼就长到了匿名的裏帖底下。
-    const recentThreads = [...world.forumThreads.values()]
-        .filter(t => t.title && t.side !== 'ura')
-        .sort((a, b) => (b.lastActiveTs || 0) - (a.lastActiveTs || 0))
-        .slice(0, 10);
-    if (recentThreads.length) {
-        parts.push('\n[最近的帖子(新帖不得与它们话题重复或高度相似;newReplies 只能指向这里列出的帖——更早的旧帖已沉底,不再理会。每帖标了开帖时刻:越早的帖子里当时的判断越可能已被后来的正文推翻,住民的认知随正文前进、只进不退)]');
-    }
-    for (const t of recentThreads) {
-        parts.push(`\n[帖 ${t.threadId}] ${t.title}(作者 ${digestAuthorTag(world, t)}${t.worldTime ? `·开帖 ${fmtWorldTime(t.worldTime)}` : ''}${Number.isFinite(t.sourceFloor) ? `·正文第 ${t.sourceFloor} 层时` : ''})`);
-        if (t.body) parts.push(`  1F: ${String(t.body).slice(0, 120)}`);
-        for (const r of t.replies.slice(-2)) {
-            parts.push(`  ${digestAuthorTag(world, r)}: ${r.body}`);
-        }
+// 外号表(M16):同一个人几十楼之后还是同一个外号,靠的是把已经用过的外号喂回去。who 是真名或
+// 一句身份,只在材料里流动——UI 不读这张表,抬头明写真名不进帖子。
+function buildAliasTableText(world) {
+    const rows = [...(world.forumAliases?.values() || [])];
+    if (!rows.length) return '';
+    const parts = ['[外号表(只供保持称呼一致:左边是板上一直在用的外号,右边是它指的人。右边的真名绝不写进帖子——帖子里只写外号)]'];
+    for (const a of rows) {
+        parts.push(`- ${a.alias} → ${a.who}${a.former?.length ? `(旧外号:${a.former.join('、')})` : ''}`);
     }
     return parts.join('\n');
 }
 
+// 模型输出里的 aliases 入账(主生成/盖楼共用):条目随回滚走(sourceFloor),fold 成 world.forumAliases。
+// 与表里现有外号相同的不重复写;一批至多收 12 条,防模型把整张人物表倒进来。
+async function ingestAliases(store, world, list, { worldKey, sourceFloor }) {
+    let budget = 12;
+    for (const a of Array.isArray(list) ? list : []) {
+        if (budget <= 0) break;
+        const who = String(a?.who || '').trim().slice(0, 60);
+        const alias = String(a?.alias || '').trim().slice(0, 40);
+        if (!who || !alias) continue;
+        const cur = world.forumAliases.get(who);
+        if (cur?.alias === alias) continue;
+        await store.addEntry({ worldKey, sourceFloor, app: 'forum', type: 'forum_alias', payload: { who, alias } });
+        const former = cur ? [...cur.former.filter(x => x !== alias), cur.alias] : [];
+        world.forumAliases.set(who, { who, alias, former });
+        budget--;
+    }
+}
+
 function buildForumThreadDigestText(world, thread) {
-    // M12:裏サイト的帖子(thread.side==='ura')没有板块也没有固定住民——直接查 thread.side
-    // 而不是加一个 isUra 形参,表/裏两条调用路径(runForumThreadContinue)都不用分叉。
-    const isUra = thread.side === 'ura';
     const parts = [];
-    if (isUra) parts.push('[这是裏サイト的帖子——没有固定住民,人人匿名]');
-    if (world.community) parts.push(communityDigestLine(world.community)); // 盖楼同样要认本所属的称呼体系
+    if (world.community) parts.push(stageDigestLine(world.community)); // 盖楼同样要认这个舞台的称呼体系
     parts.push(`[帖子] ${thread.title}`);
     parts.push(`${digestAuthorTag(world, thread)}: ${thread.body}`);
     // 本帖已出现的匿名 key 去重列出(先出现先列,同 Map 的插入序):模型续写时可以照着这张表
@@ -1500,68 +1462,41 @@ function buildForumThreadDigestText(world, thread) {
     if (anonKeys.size) {
         parts.push(`[本帖的名無し] ${[...anonKeys].map(([key, name]) => `key=${key} name=${name} ID:${anonIdFor(thread.threadId, key)}`).join(' / ')}`);
     }
-    if (!isUra) {
-        parts.push('\n[実名名册(板上每一楼都必须是这里的人;沿用为先,新人才注册)]');
-        for (const r of world.residents.values()) if (r.castName) parts.push(residentRosterLine(r, world));
-    } else {
-        // M13(任务书-M13 §2.3):裏帖续写同样要看得到表板名册——放在楼层之后、【本帖的主題】之前
-        // (topicNote 在 runForumThreadContinue 里紧跟着这段拼上,digest 末尾就是它的位置)。
-        const uraMaterial = buildOmoteRosterForUraText(world);
-        if (uraMaterial) parts.push(`\n${uraMaterial}`);
-    }
+    // 外号表放在楼层之后、【本帖的主題】之前(topicNote 在 runForumThreadContinue 里紧跟着这段拼上)。
+    const aliasTable = buildAliasTableText(world);
+    if (aliasTable) parts.push(`\n${aliasTable}`);
     return parts.join('\n');
 }
 
-// M13(任务书-M13 §2.3):裏サイト的隐藏材料——表板的実名名册投影过来,给「猜是谁」当弹药。
-// 不带 residentId、不带 castName(裏的输出里没有 authorId 这回事;真身更不能给,少一个泄露口)。
-function buildOmoteRosterForUraText(world) {
-    const rows = [...world.residents.values()].filter(r => r.castName);
-    if (!rows.length) return '';
-    const parts = ['[表板の実名メンバー(表板上顶着真名的人——在裏全是名無し;绝不写出这些名字)]'];
-    for (const r of rows) {
-        parts.push(`- ${r.displayName || r.handle}(${r.affiliation || ''})${r.kind === 'guest' ? '|ゲスト・外部' : ''}|${r.persona || ''}`);
-    }
-    return parts.join('\n');
-}
-
-// M12:裏サイト材料拼装(任务书-M12 §4.1)——骨架照 buildForumDigestText,但没有板块列表也没有
-// 固定住民名册(裏没有固定住民,人物一律靠 castRef 认);首刷的空板文案不像表板那样直接 return,
-// 后面的[表板最近的话题]/[最近的通達/公示]两段回响材料仍要照给——首刷也需要东西可回应。
+// 主生成材料:没有板块列表也没有固定住民名册(人物一律靠 castRef 认);首刷的空板文案不直接 return,
+// 后面的外号表与[最近的通達/公示]仍要照给——首刷也需要东西可回应。
 function buildForumUraDigestText(world) {
-    const uraThreads = [...world.forumThreads.values()].filter(t => t.title && t.side === 'ura');
+    const threads = [...world.forumThreads.values()].filter(t => t.title);
     const parts = [];
-    if (!uraThreads.length) parts.push('(裏サイト还是空的,首次生成:请直接给出首批帖子——这里没有板块、没有固定住民,人人都是名無し)');
-    if (world.community) parts.push(communityDigestLine(world.community));
+    if (!threads.length) parts.push('(掲示板还是空的,首次生成:请直接给出首批帖子——这里没有板块、没有固定住民,人人都是名無し)');
+    if (world.community) parts.push(stageDigestLine(world.community));
     if (world.worldClock) parts.push(worldClockLine(world));
     if (world.forumNow) parts.push(`[论坛最近一次动静] ${fmtWorldTime(world.forumNow)}`);
-    // 近 10 帖带一楼摘要 + 末 2 楼,写法照抄 buildForumDigestText(digestAuthorTag 两处通用)。
-    const recentUra = uraThreads.sort((a, b) => (b.lastActiveTs || 0) - (a.lastActiveTs || 0)).slice(0, 10);
-    if (recentUra.length) {
-        parts.push('\n[裏サイト最近的帖子(新帖不得与它们话题重复;newReplies 只能指向这里列出的帖。每帖标了开帖时刻:越早的帖子里当时的推论越可能已被后来的正文推翻,住民的认知随正文前进、只进不退)]');
-        for (const t of recentUra) {
+    // 近 10 帖带一楼摘要 + 末 2 楼:只给标题的话模型看不见一楼在聊什么,撞话题是必然。更早的旧帖
+    // 不再进上下文=自然沉底,newReplies 也只许指向这 10 帖——和真论坛一样。
+    const recent = threads.sort((a, b) => (b.lastActiveTs || 0) - (a.lastActiveTs || 0)).slice(0, 10);
+    if (recent.length) {
+        parts.push('\n[最近的帖子(新帖不得与它们话题重复;newReplies 只能指向这里列出的帖。每帖标了开帖时刻:越早的帖子里当时的推论越可能已被后来的正文推翻,住民的认知随正文前进、只进不退)]');
+        for (const t of recent) {
             parts.push(`\n[帖 ${t.threadId}] ${t.title}(作者 ${digestAuthorTag(world, t)}${t.worldTime ? `·开帖 ${fmtWorldTime(t.worldTime)}` : ''}${Number.isFinite(t.sourceFloor) ? `·正文第 ${t.sourceFloor} 层时` : ''})`);
             if (t.body) parts.push(`  1F: ${String(t.body).slice(0, 120)}`);
             for (const r of t.replies.slice(-2)) parts.push(`  ${digestAuthorTag(world, r)}: ${r.body}`);
         }
     }
-    // M13(任务书-M13 §2.3):裏サイト的隐藏材料——表板実名名册投影过来,放在[表板最近的话题]之前。
-    const omoteRoster = buildOmoteRosterForUraText(world);
-    if (omoteRoster) parts.push(`\n${omoteRoster}`);
-    // 回响材料①:表板最近的话题(只给标题)——裏板的人也看表板,表板上被建前淹没的事在这里能说真话。
-    const recentOmote = [...world.forumThreads.values()]
-        .filter(t => t.title && t.side !== 'ura')
-        .sort((a, b) => (b.lastActiveTs || 0) - (a.lastActiveTs || 0)).slice(0, 8);
-    if (recentOmote.length) {
-        parts.push('\n[表板最近的话题(只给标题——裏板的人也看表板,表板上被建前淹没的事在这里可以说真话)]');
-        for (const t of recentOmote) parts.push(`- ${t.title}`);
-    }
-    // 回响材料②:门户刚下发的通達/公示——通達越冷酷,这里越热闹(任务书原话)。门户没启用
-    // (world.sections 为空)时整段跳过,不硬凑。
+    const aliasTable = buildAliasTableText(world);
+    if (aliasTable) parts.push(`\n${aliasTable}`);
+    // 回响材料:门户刚下发的通達/公示。门户没启用(world.sections 为空)时整段跳过,不硬凑。
+    // 门户挂在主人的日常所属下,舞台是公共领域时两者未必是一回事,所以抬头注明「有关的才议论」。
     if (world.sections.size) {
         const recentItems = [...world.almanacItems.values()]
             .sort((a, b) => (b.lastActiveTs || 0) - (a.lastActiveTs || 0)).slice(0, 5);
         if (recentItems.length) {
-            parts.push('\n[最近的通達/公示(门户上刚下发的,通達越冷酷这里越热闹)]');
+            parts.push('\n[最近的通達/公示(主人常看的门户上刚出的条目;与这块板的舞台有关的才会在这里被议论)]');
             for (const it of recentItems) {
                 const section = world.sections.get(it.sectionId);
                 parts.push(`- [${section?.name || it.sectionId}] ${it.title}|${it.status || '-'}|${it.signedBy || ''}`);
@@ -1597,7 +1532,7 @@ function buildSnsFollowLine(world) {
 function buildSnsDigestText(world) {
     if (!world.snsAccounts.size) return '(SNS 是空的,首次生成:请先创建主人的表垢并初始化 5〜8 个住民账号)';
     const parts = [];
-    // M6 §3:所属背景行,写法与 buildForumDigestText 顶部那行同源(communityKindLabel 两处共用)。
+    // M6 §3:所属背景行,写法与 communityDigestLine 同源(communityKindLabel 两处共用)。
     if (world.community) parts.push(`[主人的所属] ${world.community.name}(${communityKindLabel(world.community.kind)}):${world.community.desc || ''}`);
     if (world.worldClock) parts.push(worldClockLine(world));
     if (world.snsNow) parts.push(`[SNS 最近一次动静] ${fmtWorldTime(world.snsNow)}`);
@@ -1733,7 +1668,7 @@ export function buildShopDigestText(world) {
     return parts.join('\n');
 }
 
-// 表板/裏サイト/SNS 点名警示的后半句:恋爱线关着时不再以「尚未交往」为前提。
+// 论坛/SNS 点名警示的后半句:恋爱线关着时不再以「尚未交往」为前提。
 function pairingCaution(romance) {
     return romance
         ? '两人尚未相识/尚未交往时,连目击式的并排出现都不许写。'
@@ -1845,26 +1780,33 @@ async function ensureCommunity(ctx, store, { worldKey, profileId, customApi, own
     try { return await p; } finally { communityInFlight.delete(worldKey); }
 }
 
-// 论坛场景(用户在设置里指定):有场景就按场景推一个论坛专用的所属,存 meta(store.getForumScene);
-// 没有就照旧走 ensureCommunity。只有论坛表裏两板走这里,门户/浏览器仍认自动推断的所属。
-async function ensureForumCommunity(ctx, store, opts) {
+// 论坛的舞台(M16):论坛挂在「公共舞台」下,不挂在主人的日常所属下。用户在设置里填了论坛场景就以它为准
+// (按场景推一个舞台对象,存 meta.forumScene.community);没填就从正文推断一次,结果按世界缓存在
+// meta.forumStage。两条路都复用 PROMPT_O 的输出形状,多一个 scope 字段。门户/浏览器/SNS 仍认日常所属。
+async function ensureForumStage(ctx, store, opts) {
     const fs = await store.getForumScene(opts.worldKey);
-    if (!fs) return ensureCommunity(ctx, store, opts);
-    if (fs.community?.name) return fs.community;
-    const flightKey = `${opts.worldKey}\u0000forum:${fs.scene}`;
+    if (fs?.community?.name) return fs.community;
+    if (!fs) {
+        const cached = await store.getForumStage(opts.worldKey);
+        if (cached?.name) return cached;
+    }
+    const flightKey = fs ? `${opts.worldKey}\u0000forum:${fs.scene}` : `${opts.worldKey}\u0000stage`;
     if (communityInFlight.has(flightKey)) return communityInFlight.get(flightKey);
-    const p = inferCommunity(ctx, store, { ...opts, scene: fs.scene });
+    const p = inferCommunity(ctx, store, fs ? { ...opts, scene: fs.scene } : { ...opts, stage: true });
     communityInFlight.set(flightKey, p);
     try { return await p; } finally { communityInFlight.delete(flightKey); }
 }
 
-// 盖楼用:只读不推。设了场景就认场景的所属(还没推出来时为 null,调用方按「この掲示板」兜底)。
-async function peekForumCommunity(store, worldKey, world) {
+// 盖楼用:只读不推。还没推出来时为 null,调用方按「この掲示板」与 inner 档兜底。
+async function peekForumStage(store, worldKey) {
     const fs = await store.getForumScene(worldKey);
-    return fs ? (fs.community || null) : world.community;
+    return fs ? (fs.community || null) : await store.getForumStage(worldKey);
 }
 
-async function inferCommunity(ctx, store, { worldKey, profileId, customApi, owner, language, excludeTags, scene = null }) {
+// 舞台推断与场景推断共用的一句:在 PROMPT_O 的输出形状上多要一个 scope。
+const STAGE_SCOPE_NOTE = '另外在输出的 JSON 里多给一个字段 scope:public=公共领域(一个行业、一项竞技、一个圈子,谁都能来看、来说)/inner=一个组织内部(一个单位、一所学校、一个街区,只有成员在场)。';
+
+async function inferCommunity(ctx, store, { worldKey, profileId, customApi, owner, language, excludeTags, scene = null, stage = false }) {
     const charName = owner || ctx.name2 || '主角';
     const castRef = await buildCastReference(ctx, recentFloorTexts(ctx, excludeTags), charName);
     const notes = await buildInjectedNotes(ctx);
@@ -1872,10 +1814,14 @@ async function inferCommunity(ctx, store, { worldKey, profileId, customApi, owne
     const recent = buildFloorSection(ctx, { newFrom: null, floorWindow: 0, excludeTags, background: true });
     // 用户指定了论坛场景:以它为准,模型只负责把它补成完整的所属对象(称呼体系/简报照原著补)。
     const sceneHint = scene
-        ? `\n\n【用户指定的论坛场景】${scene}\n这部手机里的掲示板由用户指定为上面这个场景,以它为准,不再自行判断所属:name 就取这个场景(原著里有正式写法就补成正式写法,不改换成别的组织);kind 取最贴近的一档;desc 写清它是怎样的地方、主角在其中是什么身份;titles 按这个场景里成员彼此的称呼体系给。`
+        ? `\n\n【用户指定的论坛场景】${scene}\n这部手机里的掲示板由用户指定为上面这个场景,以它为准,不再自行判断所属:name 就取这个场景(原著里有正式写法就补成正式写法,不改换成别的组织);kind 取最贴近的一档;desc 写清它是怎样的地方、主角在其中是什么身份;titles 按这个场景里成员彼此的称呼体系给。${STAGE_SCOPE_NOTE}`
         : '';
-    const userContent = `${castRef}${notes.text}${recent}${sceneHint}`;
-    logContextShape(scene ? '论坛场景推断' : '所属推断', userContent, notes.keys);
+    // 没指定场景时论坛要的是「公共舞台」:同一份 PROMPT_O,在材料末尾追加说明把判断对象换掉(做法同 sceneHint)。
+    const stageHint = (stage && !scene)
+        ? `\n\n【这一次要判断的是公共舞台】\n这次要判断的不是主角的日常所属,而是这个故事的公共舞台:正文里的人物在其中公开亮相、被许多素不相识的人关注和议论的那个领域(一个行业、一项竞技、一个圈子)。主角手机里的匿名掲示板挂在它下面。上面「取最贴近日常的那一层」那条这次不适用:有这样的舞台就取它。取能装下整个故事的那一层:舞台是长期存在的领域,不是眼前的某一场赛事、某一次任务、某一个事件——那些只是这个舞台上的一件事,会过去,过去之后板还在;正文此刻全在某一件事里,也照样取这件事所属的领域,不拿事件的名字当舞台的名字——name 写这个领域在原著里的叫法,kind 取最贴近的一档,desc 写清它是怎样的场子、主角在其中是什么身份(身在其中还是旁观),titles 给这个领域里对人的称呼体系。故事若没有这样的舞台(人物只在一个单位、一所学校、一个街区里活动),就取主角的日常所属本身,照上面的判断来。${STAGE_SCOPE_NOTE}`
+        : '';
+    const userContent = `${castRef}${notes.text}${recent}${sceneHint}${stageHint}`;
+    logContextShape(scene ? '论坛场景推断' : (stage ? '论坛舞台推断' : '所属推断'), userContent, notes.keys);
     const systemPrompt = PROMPT_O.replaceAll('{{char}}', charName).replaceAll('{{LANG_RULE}}', langRule('community', language));
 
     // 回滚纪元闸(2026-08-31 整体review P1-1 回填):所属结果永久缓存、只能靠改組重推,
@@ -1891,9 +1837,15 @@ async function inferCommunity(ctx, store, { worldKey, profileId, customApi, owne
         titles: String(parsed.titles || '').trim() || '(未提供)', // 空串会被当成「缺」而每次重推,占位止损
         worldBrief: String(parsed.worldBrief || '').trim() || '(未提供)', // 同上,worldBrief 空串同样止损
     };
+    if (scene || stage) payload.scope = parsed.scope === 'public' ? 'public' : 'inner'; // 缺省与非法值按 inner
     if (scene) {
         // 场景所属是设置的一部分,不进账本(不随回滚消失);推断途中场景被改了就作废。
         if (!(await store.setForumSceneCommunity(worldKey, scene, payload))) return null;
+        return payload;
+    }
+    if (stage) {
+        // 舞台是按世界缓存的推断结果,同场景所属一样放 meta 不进账本;推断途中用户填了场景就作废(以场景为准)。
+        if (!(await store.setForumStage(worldKey, payload))) return null;
         return payload;
     }
     const sourceFloor = ctx.chat.length ? ctx.chat.length - 1 : 0;
@@ -2251,188 +2203,24 @@ async function maybeSummarizeThread(ctx, store, { worldKey, threadId, summaryThr
     });
 }
 
-// ── 论坛主生成:独立水位、独立触发(app 内「刷新」),消化 newBoards/newResidents/newThreads/newReplies。──
-
-async function runForumMainGeneration(ctx, store, { worldKey, floorWindow, profileId, customApi, owner, language, allowUserContact, excludeTags, count }) {
-    const romance = await romanceOn(store, worldKey);
-    await ensureRegexEngine();
-    const watermark = await store.getWatermark(worldKey, 'forum');
-    const tip = ctx.chat.length - 1;
-    const { newFrom, batchFloor, hint: regrowHint } = pendingOrRegrow(watermark, tip, floorWindow, 'generic');
-    if (batchFloor === null) return { ok: true, changed: false };
-
-    const world = foldWorld(await store.getEntriesForWorld(worldKey));
-    const charName = owner || ctx.name2 || '主角';
-    // 所属コミュニティ(任务书-M5 §4):论坛提示词离不开它——底稿说的是「TA 每天打交道最多的
-    // 那个共同体」,没有它连身份都立不住,失败就整批不生成,不硬凑一个「未知所属」。
-    const community = await ensureForumCommunity(ctx, store, { worldKey, profileId, customApi, owner: charName, language, excludeTags, world });
-    if (!community) return { ok: false, error: 'community_failed' };
-    world.community = community; // 首次生成时是刚写入的新条目,folded world 还没见过它,手动同步一次
-    // 同 messenger 的点名警示,换成论坛语境的措辞(住民注册发言而非通讯录出现)。
-    const userSideName = otherSideName(ctx, charName);
-    const caution = (userSideName && userSideName !== charName)
-        ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。不得作为住民注册发言(除非剧情确实如此);更不得在任何帖子或回复中暗示 TA 与「${charName}」的关系——${pairingCaution(romance)}\n\n`
-        : '';
-    const castRef = await buildCastReference(ctx, recentFloorTexts(ctx, excludeTags), charName);
-    const notes = await buildInjectedNotes(ctx);
-    const userContent = `${caution}${castRef}${notes.text}${buildFloorSection(ctx, { newFrom, floorWindow, excludeTags })}${buildOwnerInnerStateText(world, romance)}【论坛当前状态】\n${buildForumDigestText(world)}${regrowHint ? `\n\n${regrowHint.trim()}` : ''}`;
-    logContextShape('论坛生成', userContent, notes.keys);
-    const systemPrompt = applyRomance(PROMPT_F, romance).replaceAll('{{char}}', charName).replaceAll('{{community}}', community.name).replaceAll('{{LANG_RULE}}', langRule('forumOmote', language)).replaceAll('{{THREAD_COUNT_RULE}}', threadCountRule('forumOmote', count));
-
-    // 回滚纪元闸(v0.11.3 回填):六个 app 主生成里论坛是最后一个补上的——生成期间用户删楼/swipe,
-    // 回滚代表更晚的意图,整批作废,否则末尾 setWatermark 会把刚夹紧的水位重新拍高。
-    const epoch = store.getRollbackEpoch();
-    const parsed = await generateJsonWithRetry(ctx, systemPrompt, userContent, { profileId, customApi, responseLength: RESPONSE_BUDGET });
-    if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'parse_failed' };
-    if (store.getRollbackEpoch() !== epoch) return { ok: false, error: 'rolled_back' };
-
-    // 锚严格晚于 worldClock(M7c 起钳的是整部手机的现在,不再只看论坛自己的 forumNow):提示词
-    // 里光靠一句文字挡不住正文日期含糊时模型随机挑日(新批帖子会整批标进过去,列表按 lastActiveTs
-    // 倒序时沉到旧批下面)。这道代码钳制 M2 起各 app 都有,论坛是 M1 建的一直没回填;+CLOCK_STEP_MS 是
-    // 防钳平后与旧最新帖同刻,稳定排序仍让新帖垫底。
-    const notBefore = world.worldClock ? world.worldClock + CLOCK_STEP_MS : null;
-    const anchor = Math.max(parseWorldTime(parsed.worldTime) ?? notBefore ?? Date.now(), notBefore ?? 0);
-    let addedCount = 0;
-
-    for (const b of Array.isArray(parsed.newBoards) ? parsed.newBoards : []) {
-        if (!b?.boardId || !b?.name || world.boards.has(String(b.boardId))) continue;
-        const boardId = String(b.boardId);
-        const payload = { boardId, name: String(b.name), desc: b.desc || '' };
-        const added = await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'forum', type: 'board', payload });
-        world.boards.set(boardId, { ...payload, sourceFloor: added.sourceFloor, ts: added.ts });
-    }
-
-    // M13(任务书-M13 §2.2):表板改実名制——固定住民从「网名+castName」改成「実名+所属+kind」,
-    // castName 仍是真身键(它就是「主线人物及其身边人」的定义本身),缺 castName 一律丢弃不变。
-    // displayName 缺失回退 handle(模型偶尔还用旧措辞),两者都缺才真的丢;写入时 handle=displayName
-    // (兼容 resolveByHandle/digestAuthorTag/旧渲染)。guest 每批至多 1 名,必须带 invitedBy 且能在
-    // 名册(含本批已注册的,因为 world.residents 是边处理边写入)里招待到一个真正的成员。
-    let guestBudget = 1;
-    for (const r of Array.isArray(parsed.newResidents) ? parsed.newResidents : []) {
-        if (!r?.castName) {
-            if (r?.displayName || r?.handle) console.warn('[Orrery] 新住民', r.displayName || r.handle, '缺 castName(名册只收主线人物及其身边人),已丢弃');
-            continue;
-        }
-        if (!allowUserContact && isUserSide(r.castName, ctx, charName)) {
-            console.warn('[Orrery] 已拦下叙事另一方越界注册住民:', r.castName);
-            continue;
-        }
-        const displayName = String(r.displayName || r.handle || '').trim();
-        if (!displayName) {
-            console.warn('[Orrery] 新住民缺 displayName,已丢弃,真身:', r.castName);
-            continue;
-        }
-        if (!r?.residentId || world.residents.has(String(r.residentId))) continue;
-        const kind = r.kind === 'guest' ? 'guest' : 'member';
-        let invitedBy;
-        if (kind === 'guest') {
-            const inviterId = resolveByHandle(world.residents, r.invitedBy, 'residentId');
-            const inviter = inviterId ? world.residents.get(inviterId) : null;
-            if (!inviter || inviter.kind === 'guest') {
-                console.warn('[Orrery] ゲスト 缺有效 invitedBy(招待人必须是名册里在册的成员),已丢弃:', displayName);
-                continue;
-            }
-            if (guestBudget <= 0) {
-                console.warn('[Orrery] 本批 ゲスト 预算已满(至多 1 名),已丢弃:', displayName);
-                continue;
-            }
-            invitedBy = inviter.residentId;
-            guestBudget--;
-        }
-        const residentId = String(r.residentId);
-        const payload = {
-            residentId, displayName, handle: displayName,
-            affiliation: r.affiliation || '', persona: r.persona || '', castName: String(r.castName), kind,
-        };
-        if (invitedBy) payload.invitedBy = invitedBy;
-        const added = await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'forum', type: 'resident', payload });
-        world.residents.set(residentId, { ...payload, sourceFloor: added.sourceFloor, ts: added.ts });
-    }
-
-    // newThreads 的 schema(PROMPT_F §5)没有 threadId 字段——新帖的 id 由模型现造是天然不稳定的,
-    // Orrery 自己发一个(同 store.js 的 makeId 哲学,不查重,碰撞概率低到可以不管)。
-    // newReplies 引用的 threadId 才是"已有帖",从 buildForumDigestText 给模型看的名册里来。
-    function makeForumThreadId() {
-        return `t_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    }
-
-    // 主角的未发送草稿(task-006 提案三)候选池:newThreads 条目内联的先收,顶层引用已有帖的后收,
-    // 整批只取第一条(宁缺毋滥是提示词契约,这里是机械闸)。草稿是主角的私密痕迹不是论坛活动:
-    // 不推 lastActiveTs、不进 forumNow、digest 也绝不给模型看(住民看不见未发送的东西)。
-    const draftCandidates = [];
-
-    // M13:表板不再有匿名这回事——claimSpeaker 第三参传 { realName: true },只认 authorId,
-    // 查无此人的楼直接丢弃(claimSpeaker 内部已 warn),下面的 payload 也就不必再二选一。
-    for (const t of Array.isArray(parsed.newThreads) ? parsed.newThreads : []) {
-        if (!t?.boardId || !t?.title || !claimSpeaker(world, t, { realName: true }) || !world.boards.has(String(t.boardId))) {
-            // 丢弃是既定策略(查无此人/查无此板的帖不入账),但必须留声——否则又是「后端有、前端空」
-            if (t?.title) console.warn('[Orrery] 新帖', t.title, '因板块或作者查无此项被丢弃');
-            continue;
-        }
-        const threadId = makeForumThreadId();
-        const payload = {
-            threadId, boardId: String(t.boardId), title: String(t.title),
-            body: String(t.body || ''), worldTime: anchor, authorId: String(t.authorId),
-        };
-        { const z = cleanZh(t.zh, t.body, language); if (z) payload.zh = z; }
-        await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'forum', type: 'forum_thread', payload });
-        addedCount++;
-        world.forumThreads.set(threadId, { ...payload, replies: [] });
-
-        const replies = (Array.isArray(t.replies) ? t.replies : []).filter(rp => rp?.body && claimSpeaker(world, rp, { realName: true }));
-        const times = layoutBurstTimes(replies, anchor, anchor);
-        for (let i = 0; i < replies.length; i++) {
-            const rp = replies[i];
-            const rpayload = { threadId, body: String(rp.body), worldTime: times[i], authorId: String(rp.authorId) };
-            { const z = cleanZh(rp.zh, rp.body, language); if (z) rpayload.zh = z; }
-            { const rf = validReplyToFloor(rp.replyToFloor, i + 1); if (rf !== undefined) rpayload.replyToFloor = rf; }
-            await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'forum', type: 'forum_reply', payload: rpayload });
-            addedCount++;
-        }
-        if (t.myDraft?.text) draftCandidates.push({ threadId, text: t.myDraft.text, zh: t.myDraft.zh });
-    }
-
-    for (const nr of Array.isArray(parsed.newReplies) ? parsed.newReplies : []) {
-        if (!nr?.threadId) continue;
-        const thread = world.forumThreads.get(String(nr.threadId));
-        if (!thread?.title) continue; // 帖不存在,丢弃
-        // v0.25.1:与裏サイト主生成的同名闸对称——表板的実名楼不许长到裏帖底下。
-        if (thread.side === 'ura') { console.warn('[Orrery] 表板 newReplies 指向裏帖,已丢弃:', nr.threadId); continue; }
-        const threadId = thread.threadId;
-        const replies = (Array.isArray(nr.replies) ? nr.replies : []).filter(rp => rp?.body && claimSpeaker(world, rp, { realName: true }));
-        const tailTs = thread.replies.length ? thread.replies[thread.replies.length - 1].worldTime : thread.worldTime;
-        const times = layoutBurstTimes(replies, anchor, tailTs);
-        for (let i = 0; i < replies.length; i++) {
-            const rp = replies[i];
-            const rpayload = { threadId, body: String(rp.body), worldTime: times[i], authorId: String(rp.authorId) };
-            { const z = cleanZh(rp.zh, rp.body, language); if (z) rpayload.zh = z; }
-            { const rf = validReplyToFloor(rp.replyToFloor, thread.replies.length + 1); if (rf !== undefined) rpayload.replyToFloor = rf; }
-            await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'forum', type: 'forum_reply', payload: rpayload });
-            addedCount++;
-            thread.replies.push(rpayload);
-        }
-    }
-
-    // 顶层 myDraft=对已有帖的草稿(帖必须真实存在且有 title,悬空壳不收);fold 侧后写覆盖=同帖只留最新
-    if (parsed.myDraft?.text && parsed.myDraft?.threadId) {
-        const t = world.forumThreads.get(String(parsed.myDraft.threadId));
-        if (t?.title && t.side !== 'ura') draftCandidates.push({ threadId: t.threadId, text: parsed.myDraft.text, zh: parsed.myDraft.zh });
-    }
-    const draft = draftCandidates[0];
-    if (draft) {
-        const draftId = `fd_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-        const payload = { draftId, threadId: draft.threadId, text: String(draft.text), worldTime: anchor };
-        { const z = cleanZh(draft.zh, draft.text, language); if (z) payload.zh = z; }
-        await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'forum', type: 'forum_draft', payload });
-        addedCount++;
-    }
-
-    await store.setWatermark(worldKey, 'forum', batchFloor);
-    return { ok: true, changed: true, added: addedCount };
+// 论坛两条系统提示词的拼装(主生成/盖楼各一):占位替换的顺序固定为 舞台档 → 恋爱线 → 名字与点单。
+// 导出是为了让测试台与复核脚本能拿到与真实生成逐字相同的成品。
+export function buildForumSystemPrompt({ charName, stage, romance, language, count }) {
+    return applyRomance(applyStage(PROMPT_F2, stage?.scope), romance)
+        .replaceAll('{{char}}', charName)
+        .replaceAll('{{community}}', stage?.name || 'この掲示板')
+        .replaceAll('{{LANG_RULE}}', langRule('forum', language))
+        .replaceAll('{{THREAD_COUNT_RULE}}', threadCountRule('forum', count));
+}
+export function buildForumThreadSystemPrompt({ stage, romance, language, count }) {
+    return applyRomance(applyStage(PROMPT_G2, stage?.scope), romance)
+        .replaceAll('{{community}}', stage?.name || 'この掲示板')
+        .replaceAll('{{LANG_RULE}}', langRule('forum', language))
+        .replaceAll('{{COUNT_RULE}}', countRule('forum', count));
 }
 
-// ── M12:裏サイト主生成——骨架照抄 runForumMainGeneration,独立水位 forumUra,与表板共用
-//    同一批 forumThreads/所属推断,只是消化路径全走 anon(裏没有固定住民这回事)。──
+// ── 论坛主生成:独立水位、独立触发(app 内「刷新」),消化 newThreads/newReplies/myDraft/aliases。
+//    板上只有次抛匿名,消化路径全走 anon。水位键沿用 forumUra(M12 起匿名板一直用它;旧的 forum 键不再读写)。──
 
 async function runForumUraMainGeneration(ctx, store, { worldKey, floorWindow, profileId, customApi, owner, language, allowUserContact, excludeTags, count }) {
     const romance = await romanceOn(store, worldKey);
@@ -2444,27 +2232,26 @@ async function runForumUraMainGeneration(ctx, store, { worldKey, floorWindow, pr
 
     const world = foldWorld(await store.getEntriesForWorld(worldKey));
     const charName = owner || ctx.name2 || '主角';
-    // 裏サイト同样离不开所属(它是「组织外面立起来的匿名场所」,组织是谁必须先立住);
-    // 与表板共用同一次推断——ensureCommunity 内部按 world 是否已有 community 缓存,不会重推两遍。
-    const community = await ensureForumCommunity(ctx, store, { worldKey, profileId, customApi, owner: charName, language, excludeTags, world });
+    // 论坛离不开舞台(这块板属于哪个场子必须先立住),失败就整批不生成,不硬凑一个「未知舞台」。
+    const community = await ensureForumStage(ctx, store, { worldKey, profileId, customApi, owner: charName, language, excludeTags });
     if (!community) return { ok: false, error: 'community_failed' };
-    world.community = community; // 首次生成时是刚写入的新条目,folded world 还没见过它,手动同步一次
-    // caution 照论坛表板版措辞——裏也不许把叙事另一方错当住民注册、更不许暗示尚未成立的关系。
+    world.community = community; // 论坛材料里的 world.community 是舞台,不是账本里折出来的日常所属
+    // 点名警示:不许把叙事另一方错当成板上的发言者,更不许暗示尚未成立的关系。
     const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
         ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。不得作为住民注册发言(除非剧情确实如此);更不得在任何帖子或回复中暗示 TA 与「${charName}」的关系——${pairingCaution(romance)}\n\n`
         : '';
     const castRef = await buildCastReference(ctx, recentFloorTexts(ctx, excludeTags), charName);
     const notes = await buildInjectedNotes(ctx);
-    // v0.24.2:裏サイト不再喂【主人已在私密处流露的心境】——那块材料是给「主人开口时真心不倒退」当水位的,
-    // 而主人在裏永远只潜水(M12.1),它在这里唯一的作用就是把主人的私密情绪漏给吃瓜的名無し,
-    // 真机上的观感——论坛里 char 的情绪比正文极端——有一半来自这里。
-    const userContent = `${caution}${castRef}${notes.text}${buildFloorSection(ctx, { newFrom, floorWindow, excludeTags })}【裏サイト当前状态】\n${buildForumUraDigestText(world)}${regrowHint ? `\n\n${regrowHint.trim()}` : ''}`;
-    logContextShape('裏サイト生成', userContent, notes.keys);
-    const systemPrompt = applyRomance(PROMPT_F2, romance).replaceAll('{{char}}', charName).replaceAll('{{community}}', community.name).replaceAll('{{LANG_RULE}}', langRule('forum', language)).replaceAll('{{THREAD_COUNT_RULE}}', threadCountRule('forum', count));
+    // v0.24.2:这里不喂【主人已在私密处流露的心境】——那块材料是给「主人开口时真心不倒退」当水位的,
+    // 而主人在板上永远只潜水(M12.1),它在这里唯一的作用就是把主人的私密情绪漏给吃瓜的名無し。
+    const userContent = `${caution}${castRef}${notes.text}${buildFloorSection(ctx, { newFrom, floorWindow, excludeTags })}【掲示板当前状态】\n${buildForumUraDigestText(world)}${regrowHint ? `\n\n${regrowHint.trim()}` : ''}`;
+    logContextShape('论坛生成', userContent, notes.keys);
+    const systemPrompt = buildForumSystemPrompt({ charName, stage: community, romance, language, count });
 
-    // 回滚纪元闸 + anchor 钳法,照 runForumMainGeneration 抄——生成期间用户删楼/swipe/回滚,
-    // 整批作废;新批 worldTime 严格晚于 worldClock,不会因为正文日期含糊而插到旧批之前。
+    // 回滚纪元闸:生成期间用户删楼/swipe/回滚,回滚代表更晚的意图,整批作废,否则末尾 setWatermark
+    // 会把刚夹紧的水位重新拍高。anchor 钳法:新批 worldTime 严格晚于 worldClock(整部手机的现在),
+    // 不会因为正文日期含糊而插到旧批之前;+CLOCK_STEP_MS 防钳平后与旧最新帖同刻。
     const epoch = store.getRollbackEpoch();
     const parsed = await generateJsonWithRetry(ctx, systemPrompt, userContent, { profileId, customApi, responseLength: RESPONSE_BUDGET });
     if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'parse_failed' };
@@ -2478,16 +2265,15 @@ async function runForumUraMainGeneration(ctx, store, { worldKey, floorWindow, pr
         return `t_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     }
 
-    // 草稿候选池,照 runForumMainGeneration 的写法(裏帖的草稿也是 forum_draft,threadId 指向裏帖即可)。
+    // 主角的未发送草稿候选池:newThreads 条目内联的先收,顶层引用已有帖的后收,整批只取第一条
+    // (宁缺毋滥是提示词契约,这里是机械闸)。草稿是主角的私密痕迹不是论坛活动:不推 lastActiveTs、
+    // 不进 forumNow、digest 也绝不给模型看(住民看不见未发送的东西)。
     const draftCandidates = [];
 
     for (const t of Array.isArray(parsed.newThreads) ? parsed.newThreads : []) {
-        // 裏没有固定住民这回事:消化前先剥掉模型可能误给的 authorId,claimSpeaker 只能落进 anon
-        // 分支——命不中 anon 就是一条既非固定住民也无匿名信息的楼,同表板一样整条丢弃。
-        if (!t) continue; // 模型偶尔在数组里混 null,先挡掉再剥 authorId(delete null.x 会直接抛错)
-        delete t.authorId;
-        if (!t.title || !claimSpeaker(world, t)) {
-            if (t?.title) console.warn('[Orrery] 裏サイト新帖', t.title, '因缺 anon 被丢弃');
+        // 丢弃是既定策略(缺 anon 的帖不入账),但必须留声——否则又是「后端有、前端空」。
+        if (!t?.title || !claimSpeaker(world, t)) {
+            if (t?.title) console.warn('[Orrery] 论坛新帖', t.title, '因缺 anon 被丢弃');
             continue;
         }
         const threadId = makeForumThreadId();
@@ -2500,47 +2286,45 @@ async function runForumUraMainGeneration(ctx, store, { worldKey, floorWindow, pr
         addedCount++;
         world.forumThreads.set(threadId, { ...payload, replies: [] });
 
-        const replies = (Array.isArray(t.replies) ? t.replies : []).filter(rp => { if (!rp) return false; delete rp.authorId; return rp.body && claimSpeaker(world, rp); });
+        const replies = (Array.isArray(t.replies) ? t.replies : []).filter(rp => rp?.body && claimSpeaker(world, rp));
         const times = layoutBurstTimes(replies, anchor, anchor);
         for (let i = 0; i < replies.length; i++) {
             const rp = replies[i];
-            const rpayload = { threadId, body: String(rp.body), worldTime: times[i], anon: rp.anon };
-            { const z = cleanZh(rp.zh, rp.body, language); if (z) rpayload.zh = z; }
-            { const rf = validReplyToFloor(rp.replyToFloor, i + 1); if (rf !== undefined) rpayload.replyToFloor = rf; }
+            const q = settleReplyQuote(rp, i + 1);
+            const rpayload = { threadId, body: q.body, worldTime: times[i], anon: rp.anon };
+            { const z = cleanZh(q.zh, q.body, language); if (z) rpayload.zh = z; }
+            if (q.rf !== undefined) rpayload.replyToFloor = q.rf;
             await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'forum', type: 'forum_reply', payload: rpayload });
             addedCount++;
         }
         if (t.myDraft?.text) draftCandidates.push({ threadId, text: t.myDraft.text, zh: t.myDraft.zh });
     }
 
-    // newReplies:threadId 必须指向一个已经存在、且 side==='ura' 的帖——指向表帖(或查无此帖)
-    // 一律丢弃 + warn,不许裏板的续楼偷偷长到表板的帖子底下。
+    // newReplies:threadId 必须指向一个已经存在的帖(查无此帖一律丢弃)。
     for (const nr of Array.isArray(parsed.newReplies) ? parsed.newReplies : []) {
         if (!nr?.threadId) continue;
         const thread = world.forumThreads.get(String(nr.threadId));
-        if (!thread?.title || thread.side !== 'ura') {
-            if (thread?.title) console.warn('[Orrery] 裏サイト newReplies 指向非裏帖,已丢弃:', nr.threadId);
-            continue;
-        }
+        if (!thread?.title) continue;
         const threadId = thread.threadId;
-        const replies = (Array.isArray(nr.replies) ? nr.replies : []).filter(rp => { if (!rp) return false; delete rp.authorId; return rp.body && claimSpeaker(world, rp); });
+        const replies = (Array.isArray(nr.replies) ? nr.replies : []).filter(rp => rp?.body && claimSpeaker(world, rp));
         const tailTs = thread.replies.length ? thread.replies[thread.replies.length - 1].worldTime : thread.worldTime;
         const times = layoutBurstTimes(replies, anchor, tailTs);
         for (let i = 0; i < replies.length; i++) {
             const rp = replies[i];
-            const rpayload = { threadId, body: String(rp.body), worldTime: times[i], anon: rp.anon };
-            { const z = cleanZh(rp.zh, rp.body, language); if (z) rpayload.zh = z; }
-            { const rf = validReplyToFloor(rp.replyToFloor, thread.replies.length + 1); if (rf !== undefined) rpayload.replyToFloor = rf; }
+            const q = settleReplyQuote(rp, thread.replies.length + 1);
+            const rpayload = { threadId, body: q.body, worldTime: times[i], anon: rp.anon };
+            { const z = cleanZh(q.zh, q.body, language); if (z) rpayload.zh = z; }
+            if (q.rf !== undefined) rpayload.replyToFloor = q.rf;
             await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'forum', type: 'forum_reply', payload: rpayload });
             addedCount++;
             thread.replies.push(rpayload);
         }
     }
 
-    // 顶层 myDraft=对已有帖的草稿,写法照 runForumMainGeneration 一字不改(帖必须真实存在且有 title)。
+    // 顶层 myDraft=对已有帖的草稿(帖必须真实存在且有 title,悬空壳不收);fold 侧后写覆盖=同帖只留最新。
     if (parsed.myDraft?.text && parsed.myDraft?.threadId) {
         const t = world.forumThreads.get(String(parsed.myDraft.threadId));
-        if (t?.title && t.side === 'ura') draftCandidates.push({ threadId: t.threadId, text: parsed.myDraft.text, zh: parsed.myDraft.zh });
+        if (t?.title) draftCandidates.push({ threadId: t.threadId, text: parsed.myDraft.text, zh: parsed.myDraft.zh });
     }
     const draft = draftCandidates[0];
     if (draft) {
@@ -2551,11 +2335,14 @@ async function runForumUraMainGeneration(ctx, store, { worldKey, floorWindow, pr
         addedCount++;
     }
 
+    // 外号表不是板上看得见的东西,不计入 addedCount(「暂无新动静」的判断只看帖与楼)。
+    await ingestAliases(store, world, parsed.aliases, { worldKey, sourceFloor: batchFloor });
+
     await store.setWatermark(worldKey, 'forumUra', batchFloor);
     return { ok: true, changed: true, added: addedCount };
 }
 
-// ── 论坛盖楼:定向续写单帖,允许返回空;newResident 一批最多新建 2 名(任务书 §4)。──
+// ── 论坛盖楼:定向续写单帖,允许返回空。──
 
 async function runForumThreadContinue(ctx, store, { worldKey, threadId, floorWindow, profileId, customApi, owner, language, allowUserContact, excludeTags, count }) {
     const romance = await romanceOn(store, worldKey);
@@ -2563,49 +2350,20 @@ async function runForumThreadContinue(ctx, store, { worldKey, threadId, floorWin
     const world = foldWorld(await store.getEntriesForWorld(worldKey));
     const thread = world.forumThreads.get(threadId);
     if (!thread?.title) return { ok: false, error: 'no_thread' };
-    world.community = await peekForumCommunity(store, worldKey, world); // 设了论坛场景就认场景的所属
-    // M12:裏サイト的帖子走另一条 lane——没有固定住民,主人发出也只是又一个名無し,不查也
-    // 不建 ownerResident(见下方 ownerRes/draft 发出两处的分道)。
-    const isUra = thread.side === 'ura';
+    // 盖楼不重新推断舞台(那是主生成的活):读缓存,缺失时用「この掲示板」与 inner 档兜底——不阻塞盖楼
+    // (推断失败之后仍能继续围观已有帖子)。论坛材料里的 world.community 是舞台,不是日常所属。
+    world.community = await peekForumStage(store, worldKey);
 
     const charName = owner || ctx.name2 || '主角';
-    // 草稿发出(M7a §1.2/§3):有未发送草稿时,先看主人是不是已经有固定住民——castName 等于
-    // charName、或 castName 含 charName(带注记的写法)都算;没有的话,起名字的活交给模型
-    // (ownerResident),这里只负责查有没有。裏帖没有这一步——ownerRes 只服务表帖路径。
-    const draft = thread.myDraft;
-    // ⚠️只许单向包含(castName 含整个 charName):身边人常与主人同姓,若反过来让「charName 含 castName」
-    // 也算命中,一个 castName 只写了姓的亲戚小号就会被当成主人,草稿发到别人名下。宁可多注册一个
-    // 主人小号,不可把主人的话安到亲戚头上。
-    // 全等优先于包含:名册里先注册了一个 castName 只是「含」主人名字的人时,不能让 TA 抢在主人本人前面命中。
-    const residentList = (draft && !isUra) ? [...world.residents.values()] : [];
-    const ownerRes = residentList.find(r => r.castName === charName)
-        || residentList.find(r => r.castName && r.castName.includes(charName)) || null;
-
-    // {{community}}:盖楼不重新推断(那是主生成的活),world.community 缺失时按任务书-M5 §4
-    // 用「この掲示板」兜底——不阻塞盖楼(旧世界/推断失败之后仍能继续围观已有帖子)。裏帖走 G2。
-    // M13:表帖(G)与裏帖(G2)从此分属两档语域——langScope 只影响这一处的占位符替换,
-    // isUra 分支已经在上面把 systemPrompt 本体的选择做完了。
-    const langScope = isUra ? 'forum' : 'forumOmote';
-    const systemPrompt = applyRomance(isUra ? PROMPT_G2 : PROMPT_G, romance)
-        .replaceAll('{{community}}', world.community?.name || 'この掲示板')
-        .replaceAll('{{LANG_RULE}}', langRule(langScope, language))
-        .replaceAll('{{COUNT_RULE}}', countRule(langScope, count));
-    // 同 runThreadContinue:盖楼也补上摘要与正文近况,否则住民只能凭一个帖子的字面意思接话,
-    // 主线人物的小号一开口就回到关系原点。
+    const systemPrompt = buildForumThreadSystemPrompt({ stage: world.community, romance, language, count });
+    // 同 runThreadContinue:盖楼也补上摘要与正文近况,否则住民只能凭一个帖子的字面意思接话。
     const castRef = await buildCastReference(ctx, recentFloorTexts(ctx, excludeTags), charName);
     const notes = await buildInjectedNotes(ctx);
     const recent = buildFloorSection(ctx, { newFrom: null, floorWindow: floorWindow ?? 0, excludeTags, background: true });
-    // 草稿本身不进 buildForumThreadDigestText(住民看不见未发送的东西),只在这里额外告诉模型
-    // 「主人马上要发出这一楼」,让续写的住民能对它自然产生反应——放在 digest 末尾,同 regrowHint
-    // 的位置哲学(临时指令贴着输出更有效,不挤占前面稳定材料的缓存)。
-    // M12.1:裏帖的草稿永远发不出去——领导在裏一开口,打工人的嗅觉马上把这块地
-    // 也毁了,里版就再也听不到实话。草稿本身留着当「写了又删」的余波(buildOwnerInnerStateText 已把草稿
-    // 喂进感情棘轮),但不再作为「刚刚发出的回复」告诉模型,住民也就永远看不见它。
-    const draftNote = (draft?.text && !isUra)
-        ? `\n\n【主人刚刚发出的回复】(主人=「${charName}」;${ownerRes ? `作者=名册住民 ${ownerRes.displayName || ownerRes.handle}` : '主人尚无名册条目,请用 ownerResident 为主人登记'})\n${draft.text}`
-        : '';
+    // 主人的草稿(thread.myDraft)永远发不出去(M12.1):它不进 buildForumThreadDigestText,也不以任何
+    // 形式告诉模型——住民看不见未发送的东西,草稿只停在回复框里当「写了又删」的余波。
     // v0.22.2:标题+首楼在材料末尾再给一遍——长帖里首楼离生成点太远,模型只顾接上一楼就忘了首楼在问什么;
-    // 对照 Perigee 论坛的做法:首楼逐字给两遍,后一遍紧贴生成指令,配合 G/G2 里的「话题范围」条。
+    // 首楼逐字给两遍,后一遍紧贴生成指令,配合 G2 里的「话题范围」条。
     // v0.24.2:开帖时刻与现在并排给出(真机上出现过:第 11 章开的帖到第 20 章续楼,住民还当误会没解开)——
     // 【本帖的主題】把话题锚在开帖那一刻,却没告诉模型那一刻已经过去多久;续楼的人活在现在,
     // 开帖之后公开发生的事 TA 们都知道。楼层数只是相对刻度(不是章节),够模型看出「之后又发生了很多」。
@@ -2614,8 +2372,8 @@ async function runForumThreadContinue(ctx, store, { worldKey, threadId, floorWin
     const gap = openedFloor !== null ? Math.max(0, tipFloor - openedFloor) : null;
     const timeNote = `开帖时刻:${thread.worldTime ? fmtWorldTime(thread.worldTime) : '不详'}${openedFloor !== null ? `(那时正文写到第 ${openedFloor} 层)` : ''};现在:${world.worldClock ? fmtWorldTime(world.worldClock) : '不详'}(正文已写到第 ${tipFloor} 层${gap ? `,开帖之后又发生了 ${gap} 层的事` : ''})。续楼的人活在现在:开帖之后公开发生的一切 TA 们都知道;开帖时的疑问若已被后来公开的事实回答(误会已解开、事情已有结果),就以现在的认知接话——可以回味「当时还以为…」,绝不许退回开帖时的状态当作现在。`;
     const topicNote = `\n\n【本帖的主題(续写的话题范围,以此为准)】\n标题:${thread.title}\n首楼:${thread.body}\n${timeNote}`;
-    // v0.24.2:裏帖不喂【主人已在私密处流露的心境】(理由见 runForumUraMainGeneration)。
-    const userContent = `${castRef}${notes.text}${recent}${isUra ? '' : buildOwnerInnerStateText(world, romance)}${buildForumThreadDigestText(world, thread)}${draftNote}${topicNote}`;
+    // v0.24.2:不喂【主人已在私密处流露的心境】(理由见 runForumUraMainGeneration)。
+    const userContent = `${castRef}${notes.text}${recent}${buildForumThreadDigestText(world, thread)}${topicNote}`;
     logContextShape('论坛盖楼', userContent, notes.keys);
 
     const epoch = store.getRollbackEpoch();
@@ -2626,89 +2384,27 @@ async function runForumThreadContinue(ctx, store, { worldKey, threadId, floorWin
     const sourceFloor = ctx.chat.length ? ctx.chat.length - 1 : 0;
     // 尾=最后一楼的 worldTime,没有回复就是帖子本身的 worldTime(同 runThreadContinue 的写法):
     // 再钳一次 worldClock 的地板,一个久没人回的帖子被点开盖楼时不会落回比其他 app 更早的过去。
-    let anchor = Math.max(thread.replies.length ? thread.replies[thread.replies.length - 1].worldTime : (thread.worldTime || 0), world.worldClock ?? 0) || Date.now();
+    const anchor = Math.max(thread.replies.length ? thread.replies[thread.replies.length - 1].worldTime : (thread.worldTime || 0), world.worldClock ?? 0) || Date.now();
     let addedCount = 0;
 
-    // 草稿发出:不管模型这次给不给续写,先把主人这一楼落进账本——它是真实论坛活动,worldTime
-    // 排在现有楼层之后、模型续写的楼层之前,anchor 随之前移,后续消化与 replyToFloor 校验都以它为基。
-    // 草稿发出只走表帖(M12.1):裏帖的 draft 在上面的 draftNote 里已被排除,这里同样跳过——
-    // 主人在裏永远只潜水,草稿停在回复框里当「写了又删」。
-    if (draft?.text && !isUra) {
-        let resolvedOwner = ownerRes;
-        if (!resolvedOwner) {
-            // M13(任务书-M13 §2.2):ownerResident 新形状——照旧强制 castName=charName、
-            // kind 强制 'member'、handle=displayName(displayName 缺失时用 charName,本地兜底照旧)。
-            const or = parsed.ownerResident;
-            const residentId = (or?.residentId && or?.displayName)
-                ? String(or.residentId)
-                : `r_owner_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; // 模型没给,本地兜底起名
-            const displayName = String(or?.displayName || charName);
-            const payload = { residentId, displayName, handle: displayName, affiliation: or?.affiliation || '', persona: or?.persona || '', castName: charName, kind: 'member' };
-            const added = await store.addEntry({ worldKey, sourceFloor, app: 'forum', type: 'resident', payload });
-            resolvedOwner = { ...payload, sourceFloor: added.sourceFloor, ts: added.ts };
-            world.residents.set(residentId, resolvedOwner);
-        }
-        anchor += CLOCK_STEP_MS;
-        const rpayload = { threadId, authorId: resolvedOwner.residentId, body: String(draft.text), worldTime: anchor, fromDraftId: draft.draftId };
-        { const z = cleanZh(draft.zh, draft.text, language); if (z) rpayload.zh = z; }
-        await store.addEntry({ worldKey, sourceFloor, app: 'forum', type: 'forum_reply', payload: rpayload });
-        thread.replies.push(rpayload); // 内存快照同步,后续 replyToFloor 校验以它为基(同现状注释的做法)
-        addedCount++;
-    }
+    await ingestAliases(store, world, parsed.aliases, { worldKey, sourceFloor });
 
-    // 消化模型的 replies:固定住民(含盖楼新建,预算 2 名、必带 castName)优先命中,退到 anon,
-    // 两者都没有则整楼作废——同 claimSpeaker 的判定顺序,只是新建住民这一步需要额外的预算与
-    // user 硬防线,claimSpeaker 本身不管这些。
-    let newResidentBudget = 2;
+    // 消化模型的 replies:只认 anon(claimSpeaker 会剥掉误给的 authorId),缺 anon 的楼作废。
     const valid = [];
     for (const rp of Array.isArray(parsed.replies) ? parsed.replies : []) {
         if (!rp?.body) continue;
-        // 裏帖没有固定住民这回事:模型偶尔仍会给 authorId/newResident,消化前先剥离,
-        // 不占用下面的新建住民预算,claimSpeaker 只能落进 anon 分支。
-        if (isUra) { delete rp.authorId; delete rp.newResident; }
-        // M13(任务书-M13 §2.2):newResident 同主生成 newResidents 的校验(displayName/kind/guest→
-        // invitedBy),预算 newResidentBudget=2 不变——盖楼没有单独的「每批 guest 至多 1 名」这一档。
-        else if (rp.authorId && !resolveByHandle(world.residents, rp.authorId, 'residentId')) {
-            const nr = rp.newResident;
-            const residentId = String(rp.authorId);
-            if (nr?.residentId && String(nr.residentId) === residentId && newResidentBudget > 0) {
-                if (!nr.castName) {
-                    console.warn('[Orrery] 盖楼新建住民缺 castName,已丢弃:', nr.displayName || residentId);
-                } else if (!allowUserContact && isUserSide(nr.castName, ctx, charName)) {
-                    console.warn('[Orrery] 已拦下叙事另一方越界注册住民(盖楼):', nr.castName);
-                } else {
-                    const displayName = String(nr.displayName || '').trim();
-                    if (!displayName) {
-                        console.warn('[Orrery] 盖楼新建住民缺 displayName,已丢弃:', nr.castName);
-                    } else {
-                        const kind = nr.kind === 'guest' ? 'guest' : 'member';
-                        const inviterId = resolveByHandle(world.residents, nr.invitedBy, 'residentId');
-                        const inviter = inviterId ? world.residents.get(inviterId) : null;
-                        if (kind === 'guest' && (!inviter || inviter.kind === 'guest')) {
-                            console.warn('[Orrery] 盖楼 ゲスト 缺有效 invitedBy(招待人必须是名册里在册的成员),已丢弃:', displayName);
-                        } else {
-                            const payload = { residentId, displayName, handle: displayName, affiliation: nr.affiliation || '', persona: nr.persona || '', castName: String(nr.castName), kind };
-                            if (kind === 'guest') payload.invitedBy = inviter.residentId;
-                            const added = await store.addEntry({ worldKey, sourceFloor, app: 'forum', type: 'resident', payload });
-                            world.residents.set(residentId, { ...payload, sourceFloor: added.sourceFloor, ts: added.ts });
-                            newResidentBudget--;
-                        }
-                    }
-                }
-            }
-        }
-        if (!claimSpeaker(world, rp, { realName: !isUra })) continue;
+        if (!claimSpeaker(world, rp)) continue;
         valid.push(rp);
     }
-    if (!valid.length) return { ok: true, added: addedCount }; // 草稿发出本身已经是「有变化」,不必再有新回复
+    if (!valid.length) return { ok: true, added: addedCount };
 
     const times = layoutBurstTimes(valid, anchor, anchor);
     for (let i = 0; i < valid.length; i++) {
         const rp = valid[i];
-        const rpayload = { threadId, body: String(rp.body), worldTime: times[i] };
-        if (rp.authorId) rpayload.authorId = String(rp.authorId); else rpayload.anon = rp.anon;
-        { const z = cleanZh(rp.zh, rp.body, language); if (z) rpayload.zh = z; }
-        { const rf = validReplyToFloor(rp.replyToFloor, thread.replies.length + i + 1); if (rf !== undefined) rpayload.replyToFloor = rf; }
+        const q = settleReplyQuote(rp, thread.replies.length + i + 1);
+        const rpayload = { threadId, body: q.body, worldTime: times[i], anon: rp.anon };
+        { const z = cleanZh(q.zh, q.body, language); if (z) rpayload.zh = z; }
+        if (q.rf !== undefined) rpayload.replyToFloor = q.rf;
         await store.addEntry({ worldKey, sourceFloor, app: 'forum', type: 'forum_reply', payload: rpayload });
         addedCount++;
     }
@@ -3691,12 +3387,12 @@ async function runAlmanacPageGeneration(ctx, store, { worldKey, itemId, floorWin
     return { ok: true, changed: true, added: 1 };
 }
 
-// ── 对外入口:UI 只认这十六个(M15 购物 generateMoreShop 是第十六个,同备忘只有主刷新一个入口)。messenger 两个内部自动接总结检查;forum/sns/browser/gallery/memo
+// ── 对外入口:UI 只认这十五个(M15 购物 generateMoreShop 同备忘只有主刷新一个入口)。messenger 两个内部自动接总结检查;forum/sns/browser/gallery/memo
 //    没有总结机制(§2 拍板不用改 PROMPT_C)。browser/gallery/memo 各只有一个入口——v1 没有详情页
 //    续写,自然也没有续写;almanac 两个入口(刷新批量生成条目/点开条目单独生成页面,页面命中
-//    缓存时 runAlmanacPageGeneration 早退,不花一分 token);M12 裏サイト多出的 generateMoreForumUra
-//    是第十四个;M14 通讯录登记的 generateContacts 是第十五个——它不是「刷新」,不接总结检查,
-//    也不碰 messenger 的水位(见 runContactsGeneration 长注)。──
+//    缓存时 runAlmanacPageGeneration 早退,不花一分 token);论坛两个入口(M16 起只有一块匿名板:
+//    generateMoreForum 刷新/continueForumThread 续楼);M14 通讯录登记的 generateContacts 不是「刷新」,
+//    不接总结检查,也不碰 messenger 的水位(见 runContactsGeneration 长注)。──
 
 export async function generateMore(ctx, store, opts) {
     const result = await runMainGeneration(ctx, store, opts);
@@ -3721,15 +3417,11 @@ export async function continueThread(ctx, store, opts) {
 }
 
 export async function generateMoreForum(ctx, store, opts) {
-    return await runForumMainGeneration(ctx, store, opts);
+    return await runForumUraMainGeneration(ctx, store, opts);
 }
 
 export async function continueForumThread(ctx, store, opts) {
     return await runForumThreadContinue(ctx, store, opts);
-}
-
-export async function generateMoreForumUra(ctx, store, opts) {
-    return await runForumUraMainGeneration(ctx, store, opts);
 }
 
 export async function generateMoreSns(ctx, store, opts) {

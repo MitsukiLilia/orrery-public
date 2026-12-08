@@ -17,7 +17,7 @@ function waitForExtensionsMenu(cb) {
 
 // 自报家门:排查「更新了却在跑旧码」(酒馆本地/全局双副本、静默 pull 失败)时,
 // 让实际加载的这份代码自己在控制台亮明版本——比对扩展管理器显示的版本号即知真伪。
-export const ORRERY_VERSION = '0.29.0';
+export const ORRERY_VERSION = '0.30.0';
 console.info(`[Orrery] v${ORRERY_VERSION} 已加载 · 输出预算 65500`);
 
 function main() {
@@ -44,7 +44,7 @@ function main() {
         if (tip < 0) return false;
         const [wmMessenger, wmForum, wmSns, wmBrowser, wmGallery, wmMemo, wmShop, wmAlmanac] = await Promise.all([
             store.getWatermark(worldKey, 'messenger'),
-            store.getWatermark(worldKey, 'forum'),
+            store.getWatermark(worldKey, 'forumUra'), // 论坛只有一个水位,键名沿用 forumUra(见 core/store.js normalizeWatermarks)
             store.getWatermark(worldKey, 'sns'),
             store.getWatermark(worldKey, 'browser'),
             store.getWatermark(worldKey, 'gallery'),
