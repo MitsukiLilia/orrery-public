@@ -1474,13 +1474,12 @@
         return out;
     }
 
-    // ⑥ scope 两档 × 恋爱线:真实生成一遍,捕获 F2/G2 的系统提示词——各含对应大前提、无残留占位、
+    // ⑥ scope 两档:真实生成一遍,捕获 F2/G2 的系统提示词——各含对应大前提、无残留占位、
     //    PUBLIC_RULE 与 AGE_RULE 都在,且与导出的 buildForum*SystemPrompt 逐字相同。
     async function assertForumStageScopePrompts() {
-        const run = async (scope, romance) => {
-            const wk = `__m16_assert_scope_${scope}_${romance}_${Date.now()}`;
+        const run = async (scope) => {
+            const wk = `__m16_assert_scope_${scope}_${Date.now()}`;
             await store.setOwner(wk, 'テスト主人');
-            await store.setRomance(wk, romance);
             fixtureStageScope = scope;
             capturedUraSystemPrompt = null; capturedUraG2SystemPrompt = null;
             let sp = '', sp2 = '', stage = null;
@@ -1495,7 +1494,7 @@
             await store.wipeWorld(wk);
             return { sp, sp2, stage };
         };
-        const pub = await run('public', false), inn = await run('inner', true);
+        const pub = await run('public'), inn = await run('inner');
         const common = (sp) => !!sp && !sp.includes('{{') && sp.includes(generator.PUBLIC_RULE) && sp.includes(generator.AGE_RULE) && sp.includes('「氷上界隈」这个舞台');
         const isPublic = (sp) => sp.includes('这是公共领域的匿名板,谁都能来') && !sp.includes('ここは上に見られていない') && !sp.includes('察し在这里反转');
         const isInner = (sp) => sp.includes('ここは上に見られていない') && sp.includes('察し在这里反转') && !sp.includes('公共领域的匿名板');
@@ -1505,12 +1504,12 @@
             ['inner·F2:内部档大前提 + 察し反转 + 人口有边界', isInner(inn.sp) && inn.sp.includes('人口有边界') && !inn.sp.includes('人口不设单位边界')],
             ['inner·G2:内部档大前提 + 察し反转', isInner(inn.sp2) && inn.sp2.includes('发言者只有这个共同体的成员')],
             ['四条成品都无残留占位、都带 PUBLIC_RULE 与 AGE_RULE、舞台名已替换', [pub.sp, pub.sp2, inn.sp, inn.sp2].every(common)],
-            ['恋爱线关:带关档口径;开:不带', pub.sp.includes('关系口径:') && pub.sp2.includes('关系口径:') && !inn.sp.includes('关系口径:') && !inn.sp2.includes('关系口径:')],
-            ['恋爱线开:F2 草稿温度是开档原句', inn.sp.includes('想替对方说话') && !pub.sp.includes('想替对方说话')],
-            ['成品与 buildForumSystemPrompt 逐字相同', pub.sp === generator.buildForumSystemPrompt({ charName: 'テスト主人', stage: pub.stage, romance: false, language: 'ja' })
-                && inn.sp === generator.buildForumSystemPrompt({ charName: 'テスト主人', stage: inn.stage, romance: true, language: 'ja' })],
-            ['成品与 buildForumThreadSystemPrompt 逐字相同', pub.sp2 === generator.buildForumThreadSystemPrompt({ stage: pub.stage, romance: false, language: 'ja', count: 3 })
-                && inn.sp2 === generator.buildForumThreadSystemPrompt({ stage: inn.stage, romance: true, language: 'ja', count: 3 })],
+            ['四条成品都带同一条关系口径(关系跟正文走)', [pub.sp, pub.sp2, inn.sp, inn.sp2].every(x => x.includes(generator.RELATION_BASE) && x.includes('不因为谁是叙事另一方就默认有感情线'))],
+            ['F2 草稿温度只有一种写法(热度从哪里来照正文)', [pub.sp, inn.sp].every(x => x.includes('是护短与惜才就是护短与惜才') && !x.includes('想替对方说话') && !x.includes('不是对谁的私人心意'))],
+            ['成品与 buildForumSystemPrompt 逐字相同', pub.sp === generator.buildForumSystemPrompt({ charName: 'テスト主人', stage: pub.stage, language: 'ja' })
+                && inn.sp === generator.buildForumSystemPrompt({ charName: 'テスト主人', stage: inn.stage, language: 'ja' })],
+            ['成品与 buildForumThreadSystemPrompt 逐字相同', pub.sp2 === generator.buildForumThreadSystemPrompt({ stage: pub.stage, language: 'ja', count: 3 })
+                && inn.sp2 === generator.buildForumThreadSystemPrompt({ stage: inn.stage, language: 'ja', count: 3 })],
             ['不写真名的理由分档:public 说当事人可能在看,inner 不说(与「这里没有上面的人」不相撞)', [pub.sp, pub.sp2].every(x => x.includes('大家默认当事人可能在看')) && [inn.sp, inn.sp2].every(x => !x.includes('当事人可能在看') && x.includes('熟人与上面的人也不写真名'))],
             ['scope 缺省/非法按 inner', generator.applyStage(generator.PROMPT_F2, undefined).includes('ここは上に見られていない') && generator.applyStage(generator.PROMPT_G2, 'xx').includes('ここは上に見られていない')],
             ['PROMPT_F2/G2 不再提表板与实名名册', !/表板|実名メンバー|名册/.test(generator.PROMPT_F2 + generator.PROMPT_G2)],
@@ -1612,7 +1611,7 @@
             ['3. 盖楼(G2)', await assertForumUraThreadContinue()],
             ['4. deleteForumAll 后水位与舞台复位', await assertDeleteForumAllResetsUraWatermark()],
             ['5. 主生成材料(舞台行 + 通達/公示,无表板依赖)', await assertForumDigestMaterial()],
-            ['6. scope 两档 × 恋爱线的系统提示词', await assertForumStageScopePrompts()],
+            ['6. scope 两档的系统提示词', await assertForumStageScopePrompts()],
             ['7. 外号表(入账/二刷材料/改外号/回滚)', await assertForumAliases()],
             ['8. 舞台推断只跑一次、场景优先', await assertForumStageInferOnce()],
         ];
@@ -1886,7 +1885,7 @@
             ['实名表板的提示词与入口已撤(PROMPT_F/PROMPT_G/generateMoreForumUra 不再导出)', generator.PROMPT_F === undefined && generator.PROMPT_G === undefined && generator.generateMoreForumUra === undefined],
             ['PROMPT_F2 含路由词「手机里常看的匿名掲示板」、不含「续写」', generator.PROMPT_F2.includes('手机里常看的匿名掲示板') && !generator.PROMPT_F2.includes('续写')],
             ['PROMPT_G2 含路由词「匿名掲示板上这个帖子的后续」', generator.PROMPT_G2.includes('匿名掲示板上这个帖子的后续')],
-            ['PROMPT_F2/G2 都含 {{PUBLIC_RULE}} 与 {{ROMANCE_BASE}} 占位', ['PROMPT_F2', 'PROMPT_G2'].every(k => generator[k].includes('{{PUBLIC_RULE}}') && generator[k].includes('{{ROMANCE_BASE}}'))],
+            ['PROMPT_F2/G2 都含 {{PUBLIC_RULE}} 与 {{REL_BASE}} 占位', ['PROMPT_F2', 'PROMPT_G2'].every(k => generator[k].includes('{{PUBLIC_RULE}}') && generator[k].includes('{{REL_BASE}}'))],
             ['PUBLIC_RULE 是导出的常量,定义了公开事件与私密剧情', typeof generator.PUBLIC_RULE === 'string' && generator.PUBLIC_RULE.includes('公开事件') && generator.PUBLIC_RULE.includes('私密剧情')],
             ['PROMPT_A 含「家族群 3〜6 人」', generator.PROMPT_A.includes('家族群 3〜6 人')],
             ['PROMPT_R 含「手机通讯录」', generator.PROMPT_R.includes('手机通讯录')],
@@ -2281,7 +2280,7 @@
             const m = /### PROMPT_S[^\n]*\n\n```\n([\s\S]*?)\n```/.exec(txt);
             briefPrompt = m ? m[1] : null;
         } catch (e) { /* 任务书读不到时下面那条会 FAIL,提示原因 */ }
-        out.push(['PROMPT_S 与任务书 §三 逐字一致(读不到任务书时此条 FAIL)', briefPrompt !== null && generator.applyRomance(generator.PROMPT_S, true).replace('\n' + generator.AGE_RULE, '') === briefPrompt]);
+        out.push(['PROMPT_S 与任务书 §三 逐字一致(读不到任务书时此条 FAIL)', briefPrompt !== null && generator.applyRelation(generator.PROMPT_S).replace(generator.RELATION_BASE + '\n' + generator.AGE_RULE, '') === briefPrompt]);
         out.push(['PROMPT_S 含 {{LANG_RULE}} 与 {{char}}、不含「续写」', generator.PROMPT_S.includes('{{LANG_RULE}}') && generator.PROMPT_S.includes('{{char}}') && !generator.PROMPT_S.includes('续写')]);
 
         for (const lang of ['zh', 'ja', 'en', 'ja_zh', 'en_zh']) {
@@ -2301,21 +2300,16 @@
             await store.wipeWorld(wk);
         }
 
-        // 恋爱线开关两态:认主即落 false(关);关档换成不带恋爱线的口径,开档还原原句;年龄底线两档都在。
+        // 关系口径只有一种写法(v0.29〜0.30 的恋爱线开关已撤):同一条 systemPrompt 里既有「伴侣理所当然」也有「没相识零痕迹」。
         {
-            const wk = `__m15_assert_romance_${Date.now()}`;
-            out.push(['恋爱线:没认主的世界读出来是 undefined', (await store.getRomance(wk)) === undefined]);
+            const wk = `__m15_assert_relation_${Date.now()}`;
             await store.setOwner(wk, 'テスト主人');
-            out.push(['恋爱线:认主后默认 false', (await store.getRomance(wk)) === false]);
             capturedShopSystemPrompt = null;
             await generator.generateMoreShop(ctx, store, shopOpts(wk, 'zh'));
-            const off = capturedShopSystemPrompt || '';
-            out.push(['恋爱线关:systemPrompt 是关档口径+年龄底线、无残留占位', off.includes('不出现示好型礼物') && off.includes('关系口径:') && off.includes(generator.AGE_RULE) && !off.includes('交往之后,为对方买东西是理所当然') && !off.includes('{{ROMANCE_')]);
-            await store.setRomance(wk, true);
-            capturedShopSystemPrompt = null;
-            await generator.generateMoreShop(ctx, store, shopOpts(wk, 'zh'));
-            const on = capturedShopSystemPrompt || '';
-            out.push(['恋爱线开:systemPrompt 还原原句+年龄底线、不带关档口径', on.includes('交往之后,为对方买东西是理所当然') && on.includes(generator.AGE_RULE) && !on.includes('关系口径:') && !on.includes('{{ROMANCE_')]);
+            const sp = capturedShopSystemPrompt || '';
+            out.push(['关系口径:systemPrompt 带总则+年龄底线、无残留占位', sp.includes(generator.RELATION_BASE) && sp.includes(generator.AGE_RULE) && !sp.includes('{{')]);
+            out.push(['关系口径:购物只有一种写法(未相识零痕迹 + 四类关系 + 不抢跑)', sp.includes('尚未与主人相识的人,与对方有关的任何东西都绝不出现') && sp.includes('熟络的朋友、师徒与同伴') && sp.includes('已确立的伴侣与至亲,为对方添置东西是理所当然') && sp.includes('只有正文已经走到那一步才许出现') && !sp.includes('不出现示好型礼物')]);
+            out.push(['store 不再有恋爱线开关的读写', typeof store.getRomance === 'undefined' && typeof store.setRomance === 'undefined']);
             await store.wipeWorld(wk);
         }
 

@@ -136,7 +136,7 @@ function renderNowPlayingHtml(nowPlaying, theme) {
     </div>`;
 }
 
-function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoStage = '', capiModels = { loading: false, list: [], error: '' }, romance = null) {
+function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoStage = '', capiModels = { loading: false, list: [], error: '' }) {
     return `
         <div class="or-header"><button class="or-back-btn" data-action="back">${ICON_BACK}</button><span class="or-header-title">设置</span></div>
         <div class="or-list">
@@ -191,13 +191,6 @@ function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoS
                 </div>
                 <div class="or-row-note">默认拦下叙事另一方越界混入通讯录/群聊——通常是 user;主人填的是 user 的名字时,另一方就是角色卡上的人物。剧情里两人真正相识、交换过联系方式之后再打开。</div>
             </div>
-            ${romance ? `<div class="or-row with-note">
-                <div class="or-row-main">
-                    <span class="or-row-label">主人与「叙事另一方」的恋爱线</span>
-                    <button class="or-switch ${romance.on ? 'on' : ''}" data-action="toggle-romance"></button>
-                </div>
-                <div class="or-row-note">只对当前聊天生效,默认关。关:两人只按正文写明的身份相处,保留正常的交情与关照,不写恋爱、暧昧与暗恋。开:消息、搜索、相册、备忘、购物里会出现成年人之间的恋爱余波。它和上面的「允许登场」互不绑定。</div>
-            </div>` : ''}
             <div class="or-row with-note">
                 <div class="or-row-main">
                     <span class="or-row-label">楼层更新后自动刷新</span>
@@ -642,10 +635,8 @@ export function createShell(ctx, onExternalChange) {
             const s = settings();
             const owner = await store.getOwner(currentWorldKey());
             const forumScene = await store.getForumScene(currentWorldKey());
-            // 恋爱线是按聊天存的:没有可用世界时整行不显示
-            const romance = currentWorldKey() ? { on: (await store.getRomance(currentWorldKey())) === true } : null;
             const forumStage = await store.getForumStage(currentWorldKey());
-            screenEl.innerHTML = renderSettingsHtml(s, profileLabel(s.profileId), owner, busy.messenger, forumSceneDraft ?? (forumScene?.scene || ''), forumStage?.name || '', capiModels, romance);
+            screenEl.innerHTML = renderSettingsHtml(s, profileLabel(s.profileId), owner, busy.messenger, forumSceneDraft ?? (forumScene?.scene || ''), forumStage?.name || '', capiModels);
         } else if (top.type === 'settings-profile-picker') {
             const s = settings();
             const profiles = ctx.ConnectionManagerRequestService?.getSupportedProfiles?.() || [];
@@ -721,18 +712,6 @@ export function createShell(ctx, onExternalChange) {
             if (!worldKey) { console.info('[Orrery] 生成跳过:当前聊天没有可用的 worldKey(群聊/未选卡)'); return { skipped: 'no_world' }; }
             const owner = await store.getOwner(worldKey);
             if (!owner) { console.info('[Orrery] 生成跳过:这部手机还没设定主人'); showToast('先设定手机主人'); return { skipped: 'no_owner' }; }
-            // 恋爱线还没选过(加这个开关之前认主的手机):用户点的生成先问一次,选完落盘再继续;
-            // 关掉弹窗不选=这次不生成、下次再问。不经点击的自动刷新不弹窗,直接跳过。
-            if ((await store.getRomance(worldKey)) === undefined) {
-                if (auto) { console.info('[Orrery] 生成跳过:这个聊天还没选过恋爱线,等用户手动刷新时再问'); return { skipped: 'romance_unset' }; }
-                const picked = await ctx.callGenericPopup(
-                    '这个聊天里,手机主人和故事的另一位主角是在谈恋爱、或者正往恋爱的方向走吗?选「是」,手机里会出现两人之间恋爱的痕迹;选「不是」,两人只按故事里写明的身份相处。之后可以随时在设置里改。',
-                    ctx.POPUP_TYPE.CONFIRM, '', { okButton: '是', cancelButton: '不是' },
-                );
-                if (picked === ctx.POPUP_RESULT.AFFIRMATIVE) await store.setRomance(worldKey, true);
-                else if (picked === ctx.POPUP_RESULT.NEGATIVE) await store.setRomance(worldKey, false);
-                else return { skipped: 'romance_unset' };
-            }
             await render();
             const result = await run({ worldKey, owner, s: settings() });
             if (!result) return { skipped: null };
@@ -1561,14 +1540,6 @@ export function createShell(ctx, onExternalChange) {
         render();
     }
 
-    // 恋爱线开关按聊天存(不是全局 settings),读写走 store;未选过时点一下=开。
-    async function doToggleRomance() {
-        const worldKey = currentWorldKey();
-        if (!worldKey) return;
-        await store.setRomance(worldKey, (await store.getRomance(worldKey)) !== true);
-        render();
-    }
-
     async function doConfirmSetup() {
         const input = root?.querySelector('input[data-setup-name]');
         const name = (input?.value || '').trim();
@@ -1750,7 +1721,6 @@ export function createShell(ctx, onExternalChange) {
             case 'export-almanac-page': doExportAlmanacPage(el.dataset.itemId); break;
             case 'stepper': doStepper(el.dataset.field, Number(el.dataset.delta)); break;
             case 'toggle-field': { const s = settings(); s[el.dataset.field] = !s[el.dataset.field]; saveSettings(); render(); onExternalChange?.(); break; }
-            case 'toggle-romance': doToggleRomance(); break;
             case 'toggle-capi': { const s = settings(); s.customApi.enabled = !s.customApi.enabled; saveSettings(); render(); break; }
             case 'set-theme': { const s = settings(); s.theme = el.dataset.theme; saveSettings(); render(); break; }
             case 'set-language': { const s = settings(); s.language = el.dataset.language; saveSettings(); render(); break; }
