@@ -77,7 +77,7 @@ export function buildForumExportHtml({ thread, world, selectedSeqs }) {
     if (includeOp) {
         opHtml = `<div class="or-forum-op">
             <div class="or-forum-op-title">${escapeHtml(thread.title || '')}</div>
-            <div class="or-forum-op-author">${escapeHtml(authorLabel(world, thread, thread.threadId))} · ${Number.isFinite(thread.worldTime) ? escapeHtml(formatFullTime(thread.worldTime)) : ''}</div>
+            <div class="or-forum-op-author"><span class="or-forum-floor-num">1F</span>${escapeHtml(authorLabel(world, thread, thread.threadId))} · ${Number.isFinite(thread.worldTime) ? escapeHtml(formatFullTime(thread.worldTime)) : ''}</div>
             <div class="or-forum-op-body">${escapeHtml(thread.body || '')}${thread.zh && thread.zh !== thread.body ? `<div class="or-zh">${escapeHtml(thread.zh)}</div>` : ''}</div>
         </div>`;
     } else {
@@ -95,11 +95,11 @@ export function buildForumExportHtml({ thread, world, selectedSeqs }) {
         prevShownIdx = i;
         repliesHtml += `<div class="or-forum-floor-row">
             <div class="or-forum-floor-head">
-                <span class="or-forum-floor-num">${i + 1}F</span>
+                <span class="or-forum-floor-num">${i + 2}F</span>
                 <span class="or-forum-floor-author">${escapeHtml(authorLabel(world, r, thread.threadId))}</span>
                 <span class="or-forum-floor-time">${Number.isFinite(r.worldTime) ? escapeHtml(formatFullTime(r.worldTime)) : ''}</span>
             </div>
-            ${Number.isFinite(r.replyToFloor) && r.replyToFloor > 0 ? `<div class="or-forum-quote">&gt;&gt;${r.replyToFloor}</div>` : ''}
+            ${Number.isFinite(r.quoteFloor) && r.quoteFloor > 0 ? `<div class="or-forum-quote">&gt;&gt;${r.quoteFloor}</div>` : ''}
             <div class="or-forum-floor-body">${escapeHtml(r.body || '')}${r.zh && r.zh !== r.body ? `<div class="or-zh">${escapeHtml(r.zh)}</div>` : ''}</div>
         </div>`;
     });
@@ -120,6 +120,7 @@ export function buildForumExportHtml({ thread, world, selectedSeqs }) {
 .or-export-forum .or-forum-floor-row{padding:12px 0;border-bottom:1px solid var(--or-cream-2);}
 .or-export-forum .or-forum-floor-head{display:flex;align-items:baseline;gap:8px;}
 .or-export-forum .or-forum-floor-num{font-size:11.5px;color:var(--or-cocoa-light);flex-shrink:0;}
+.or-export-forum .or-forum-op-author .or-forum-floor-num{margin-right:8px;}
 .or-export-forum .or-forum-floor-author{font-size:12.5px;font-weight:600;color:var(--or-cocoa);flex:1;min-width:0;}
 .or-export-forum .or-forum-floor-time{font-size:10.5px;color:var(--or-cocoa-light);flex-shrink:0;}
 .or-export-forum .or-forum-quote{font-size:11px;color:var(--or-cocoa-light);margin-top:4px;}

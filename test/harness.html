@@ -995,7 +995,7 @@
         const html = buildForumExportHtml({ thread, world, selectedSeqs: new Set(['op', 100, 300]), forumNow: Date.now() });
         return [
             ['①跳选间隙插入「⋯(略)⋯」', html.includes('⋯(略)⋯')],
-            ['①楼号保持原始序号(1F/3F,不重排成1F/2F)', html.includes('1F') && html.includes('3F') && !html.includes('2F') && !html.includes('4F')],
+            ['①楼号保持板面序号(首楼 1F,选中的两楼是 2F/4F,不重排成 2F/3F)', html.includes('>1F<') && html.includes('>2F<') && html.includes('>4F<') && !html.includes('>3F<') && !html.includes('>5F<')],
         ];
     }
 
@@ -1393,7 +1393,23 @@
             ['没有写出任何 resident 条目', !entries.some(e => e.type === 'resident')],
             ['模型回复里混入的 authorId 被剥离成纯 anon', !!strippedReply && !!strippedReply.anon && !strippedReply.authorId],
             ['每一楼都带 anon', thread.replies.length === 3 && thread.replies.every(r => !!r.anon)],
-            ['正文开头重复的「>>N」收成一处(只留 replyToFloor,正文与中译里的去掉)', (() => { const r = thread.replies.find(x => x.body === '初めて見た、こわ'); return !!r && r.replyToFloor === 1 && !String(r.zh || '').includes('>>') && !thread.replies.some(x => /^\s*>>/.test(x.body)); })()],
+            ['楼号数法:旧条目的 replyToFloor 与新条目的 quote 都原样当板面楼号;界面首楼 1F、第一条回复 2F', (() => {
+                const mk = (id, type, payload, ts = id) => ({ id, ts, sourceFloor: 0, worldKey: 'x', app: 'forum', type, payload });
+                const an = { key: 'a', name: '名無し' };
+                const w = foldWorld([
+                    mk(1, 'forum_thread', { threadId: 't_num', title: '数法', body: '首楼', worldTime: 1000, side: 'ura', anon: an }),
+                    mk(2, 'forum_reply', { threadId: 't_num', body: '甲', worldTime: 1100, anon: an }),
+                    mk(3, 'forum_reply', { threadId: 't_num', body: '乙(旧条目,字段 2=板面 2F)', worldTime: 1200, anon: an, replyToFloor: 2 }),
+                    mk(4, 'forum_reply', { threadId: 't_num', body: '丙(旧条目,之后盖的,字段 1=首楼)', worldTime: 1250, anon: an, replyToFloor: 1 }, 900000),
+                    mk(5, 'forum_reply', { threadId: 't_num', body: '丁(新条目,回首楼)', worldTime: 1300, anon: an, quote: 1 }, 900001),
+                ]);
+                const t = w.forumThreads.get('t_num');
+                const h = renderForumThreadHtml({ world: w, thread: t, busy: false, forumNow: 2000, seenAt: 0, starred: {}, exportMode: false, exportSel: null });
+                return t.replies[0].quoteFloor === undefined && t.replies[1].quoteFloor === 2 && t.replies[2].quoteFloor === 1 && t.replies[3].quoteFloor === 1
+                    && h.includes('>1F<') && h.includes('>2F<') && h.includes('>5F<') && !h.includes('>6F<')
+                    && h.includes('&gt;&gt;2<') && h.includes('&gt;&gt;1<');
+            })()],
+            ['正文开头重复的「>>N」收成一处(只留 replyToFloor,正文与中译里的去掉)', (() => { const r = thread.replies.find(x => x.body === '初めて見た、こわ'); return !!r && r.quoteFloor === 1 && r.quote === 1 && r.replyToFloor === undefined && !String(r.zh || '').includes('>>') && !thread.replies.some(x => /^\s*>>/.test(x.body)); })()],
             ['材料不含草稿原文、不含「主人刚刚发出的回复」', !!uc && !uc.includes('本当は言いたいことがある') && !uc.includes('主人刚刚发出的回复')],
             // M12.2:材料末尾再给一遍标题+首楼(【本帖的主題】),且排在楼层 digest 之后=离生成点最近
             ['材料末尾含【本帖的主題】(标题+首楼)且在 digest 之后', (() => {

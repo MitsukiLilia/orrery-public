@@ -98,6 +98,7 @@
 /* task-007:楼主块作者行右端的星标(整帖收藏) */
 .or-forum-op-author { display: flex; align-items: center; }
 .or-forum-op-author .or-star { margin-left: auto; }
+.or-forum-op-author .or-forum-floor-num { margin-right: 8px; } /* 首楼的 1F:和回复的楼号同一个样式 */
 
 /* ── M7a 输入框常驻(草案 3A):帖底一条只读「回复框」,取代原来散落在正文里的草稿卡片。
    它不是聊天输入框——没有 input/contenteditable/data-action,观测者点不动、编辑不了,只是

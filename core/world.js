@@ -290,7 +290,15 @@ export function foldWorld(entries) {
         } else if (e.type === 'forum_reply') {
             if (e.payload.authorId) continue; // M16 之前的实名楼(含误挂在匿名帖下的),一律跳过
             const t = ensureForumThread(e.payload.threadId);
-            t.replies.push({ ...e.payload, id: e.id, sourceFloor: e.sourceFloor, ts: e.ts });
+            // 楼号一律按板面的数法:首楼=1,回复从 2 起(日系板的数法,也是模型自己的数法)。
+            // 新条目存 payload.quote(板面楼号)。v0.30.0 及之前存的是 replyToFloor:当时界面与续楼材料把第一条回复
+            // 标成 1F,但模型并不照着数——真机旧数据里能从内容判断指向的那几楼(新帖自带的楼、后来续的楼都有),
+            // 字段值都是按「首楼=1」填的,正文里手打的「>>N」也与字段同值。所以旧值原样当板面楼号用,不换算。
+            // 两者都折成 quoteFloor,界面/导出/材料只认它。
+            const p = e.payload;
+            const quoteFloor = Number.isFinite(p.quote) && p.quote > 0 ? p.quote
+                : (Number.isFinite(p.replyToFloor) && p.replyToFloor > 0 ? p.replyToFloor : undefined);
+            t.replies.push({ ...p, quoteFloor, id: e.id, sourceFloor: e.sourceFloor, ts: e.ts });
         } else if (e.type === 'forum_draft') {
             // 主角写了又删的回复草稿(task-006):挂在帖上,后写覆盖=同帖只留最新;
             // 不参与 lastActiveTs/forumNow(它不是论坛活动,是主角屏幕上的私密痕迹)。永远发不出去。

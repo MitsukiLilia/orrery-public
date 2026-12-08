@@ -96,7 +96,7 @@ export const PROMPT_F2 = `你是 Orrery,一个隐形的叙事世界观测引擎�
 只输出一个 JSON 对象:
 {"worldTime":"YYYY-MM-DD HH:MM","newThreads":[{"title":"","anon":{"key":"帖内短标记","name":"名無し系默认名"},"body":"","zh":"","replies":[{"anon":{"key":"","name":""},"body":"","zh":"","replyToFloor":0}],"myDraft":{"text":"","zh":""}}],"newReplies":[{"threadId":"","replies":[{"anon":{"key":"","name":""},"body":"","zh":"","replyToFloor":0}]}],"myDraft":{"threadId":"已有帖id","text":"","zh":""},"aliases":[{"who":"真名或一句身份","alias":"外号"}]}
 - 每一楼都必须带 anon(没有 authorId 这回事,这里没有固定住民);缺 anon 的楼作废
-- replyToFloor 仅在明确回应某楼时给出
+- replyToFloor 仅在明确回应某楼时给出,填板面上的楼号:首楼是 1,回复从 2 起往下数;回应首楼就填 1
 - myDraft 整批至多一条,没有就整个省略该字段
 - aliases 可选:只在本批新起或改了某个人的外号时给出;who 写这个人的真名(正文里没有名字的人写一句身份);[外号表]里已经有这个人时,who 照表里右边的写法逐字沿用,一个字都不改;只供内部对照、不会显示在板上;没有就整个省略该字段
 - worldTime 从正文推断,只许向后走`;
@@ -107,6 +107,7 @@ export const PROMPT_G2 = `你是 Orrery,叙事世界观测引擎。用户想继�
 {{ROMANCE_BASE}}
 只输出 JSON:{"replies":[{"anon":{"key":"帖内短标记","name":"名無し系默认名"},"body":"","zh":"","replyToFloor":0}],"aliases":[{"who":"真名或一句身份","alias":"外号"}]}
 - 每一楼都必须带 anon;缺 anon 的楼作废
+- replyToFloor 仅在明确回应某楼时给出,填板面上的楼号(材料里每楼开头标着):首楼是 1,回复从 2 起;回应首楼就填 1
 - aliases 可选:只在本帖里新起或改了某个人的外号时给出;who 写这个人的真名(正文里没有名字的人写一句身份);[外号表]里已经有这个人时,who 照表里右边的写法逐字沿用,一个字都不改;只供内部对照、不会显示在板上;没有就整个省略该字段`;
 
 // ── M2:SNS「Pulsar」提示词(H/I),任务书 §4 逐字嵌入,一个字都不许改写。 ──
@@ -738,7 +739,7 @@ export function parseLenientJson(raw) {
 
 // 楼层引用只认「已经存在的、更早的楼」。模型数楼层会数错——真机 19 条回复里 3 条把 replyToFloor
 // 指向自己或后面还没出现的楼(渲染出来就是 8F 挂着「>>8」、13F 挂着「>>14」这种指向虚空的引用)。
-// floorNo = 本条自己的楼层号(1F 起)。对不上就当模型没给,整个字段丢掉,不影响正文。
+// floorNo = 本条自己的板面楼号(首楼=1,第一条回复=2)。对不上就当模型没给,整个字段丢掉,不影响正文。
 function validReplyToFloor(rf, floorNo) {
     return Number.isFinite(rf) && rf >= 1 && rf < floorNo ? rf : undefined;
 }
@@ -1442,7 +1443,7 @@ function buildForumThreadDigestText(world, thread) {
     const parts = [];
     if (world.community) parts.push(stageDigestLine(world.community)); // 盖楼同样要认这个舞台的称呼体系
     parts.push(`[帖子] ${thread.title}`);
-    parts.push(`${digestAuthorTag(world, thread)}: ${thread.body}`);
+    parts.push(`1F ${digestAuthorTag(world, thread)}: ${thread.body}`); // 首楼=1F,回复从 2F 起,和界面同一种数法
     // 本帖已出现的匿名 key 去重列出(先出现先列,同 Map 的插入序):模型续写时可以照着这张表
     // 认出「这个 key 之前说过话」,选择让 TA 回来接话,而不是每楼都平白生出一个新的名無し。
     const anonKeys = new Map();
@@ -1457,7 +1458,7 @@ function buildForumThreadDigestText(world, thread) {
             if (i === omitFrom) parts.push(`(中间省略 ${omitTo - omitFrom} 楼)`);
             return;
         }
-        parts.push(`${i + 1}F ${digestAuthorTag(world, r)}${r.replyToFloor ? `(回复>>${r.replyToFloor})` : ''}: ${r.body}`);
+        parts.push(`${i + 2}F ${digestAuthorTag(world, r)}${r.quoteFloor ? `(回复>>${r.quoteFloor})` : ''}: ${r.body}`);
     });
     if (anonKeys.size) {
         parts.push(`[本帖的名無し] ${[...anonKeys].map(([key, name]) => `key=${key} name=${name} ID:${anonIdFor(thread.threadId, key)}`).join(' / ')}`);
@@ -1485,7 +1486,8 @@ function buildForumUraDigestText(world) {
         for (const t of recent) {
             parts.push(`\n[帖 ${t.threadId}] ${t.title}(作者 ${digestAuthorTag(world, t)}${t.worldTime ? `·开帖 ${fmtWorldTime(t.worldTime)}` : ''}${Number.isFinite(t.sourceFloor) ? `·正文第 ${t.sourceFloor} 层时` : ''})`);
             if (t.body) parts.push(`  1F: ${String(t.body).slice(0, 120)}`);
-            for (const r of t.replies.slice(-2)) parts.push(`  ${digestAuthorTag(world, r)}: ${r.body}`);
+            // 末两楼带上板面楼号(首楼=1F):newReplies 要引用它们时模型才知道该填几
+            t.replies.forEach((r, i) => { if (i >= t.replies.length - 2) parts.push(`  ${i + 2}F ${digestAuthorTag(world, r)}: ${r.body}`); });
         }
     }
     const aliasTable = buildAliasTableText(world);
@@ -2290,10 +2292,10 @@ async function runForumUraMainGeneration(ctx, store, { worldKey, floorWindow, pr
         const times = layoutBurstTimes(replies, anchor, anchor);
         for (let i = 0; i < replies.length; i++) {
             const rp = replies[i];
-            const q = settleReplyQuote(rp, i + 1);
+            const q = settleReplyQuote(rp, i + 2);
             const rpayload = { threadId, body: q.body, worldTime: times[i], anon: rp.anon };
             { const z = cleanZh(q.zh, q.body, language); if (z) rpayload.zh = z; }
-            if (q.rf !== undefined) rpayload.replyToFloor = q.rf;
+            if (q.rf !== undefined) rpayload.quote = q.rf; // 板面楼号(首楼=1),见 world.js 的 quoteFloor
             await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'forum', type: 'forum_reply', payload: rpayload });
             addedCount++;
         }
@@ -2311,13 +2313,13 @@ async function runForumUraMainGeneration(ctx, store, { worldKey, floorWindow, pr
         const times = layoutBurstTimes(replies, anchor, tailTs);
         for (let i = 0; i < replies.length; i++) {
             const rp = replies[i];
-            const q = settleReplyQuote(rp, thread.replies.length + 1);
+            const q = settleReplyQuote(rp, thread.replies.length + 2);
             const rpayload = { threadId, body: q.body, worldTime: times[i], anon: rp.anon };
             { const z = cleanZh(q.zh, q.body, language); if (z) rpayload.zh = z; }
-            if (q.rf !== undefined) rpayload.replyToFloor = q.rf;
+            if (q.rf !== undefined) rpayload.quote = q.rf; // 板面楼号(首楼=1),见 world.js 的 quoteFloor
             await store.addEntry({ worldKey, sourceFloor: batchFloor, app: 'forum', type: 'forum_reply', payload: rpayload });
             addedCount++;
-            thread.replies.push(rpayload);
+            thread.replies.push({ ...rpayload, quoteFloor: q.rf }); // 内存快照与 fold 出来的形状一致
         }
     }
 
@@ -2401,10 +2403,10 @@ async function runForumThreadContinue(ctx, store, { worldKey, threadId, floorWin
     const times = layoutBurstTimes(valid, anchor, anchor);
     for (let i = 0; i < valid.length; i++) {
         const rp = valid[i];
-        const q = settleReplyQuote(rp, thread.replies.length + i + 1);
+        const q = settleReplyQuote(rp, thread.replies.length + i + 2);
         const rpayload = { threadId, body: q.body, worldTime: times[i], anon: rp.anon };
         { const z = cleanZh(q.zh, q.body, language); if (z) rpayload.zh = z; }
-        if (q.rf !== undefined) rpayload.replyToFloor = q.rf;
+        if (q.rf !== undefined) rpayload.quote = q.rf; // 板面楼号(首楼=1),见 world.js 的 quoteFloor
         await store.addEntry({ worldKey, sourceFloor, app: 'forum', type: 'forum_reply', payload: rpayload });
         addedCount++;
     }

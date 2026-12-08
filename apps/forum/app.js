@@ -120,11 +120,11 @@ export function renderForumThreadHtml({
             sepDone = true;
         }
         const floorBody = `<div class="or-forum-floor-head">
-                <span class="or-forum-floor-num">${i + 1}F</span>
+                <span class="or-forum-floor-num">${i + 2}F</span>
                 <span class="or-forum-floor-author">${escapeHtml(authorLabel(world, r, thread.threadId))}</span>
                 <span class="or-forum-floor-time">${formatRelativeTime(r.worldTime, forumNow)}</span>
             </div>
-            ${Number.isFinite(r.replyToFloor) && r.replyToFloor > 0 ? `<div class="or-forum-quote">&gt;&gt;${r.replyToFloor}</div>` : ''}
+            ${Number.isFinite(r.quoteFloor) && r.quoteFloor > 0 ? `<div class="or-forum-quote">&gt;&gt;${r.quoteFloor}</div>` : ''}
             <div class="or-forum-floor-body">${escapeHtml(r.body)}${r.zh && r.zh !== r.body ? `<div class="or-zh">${escapeHtml(r.zh)}</div>` : ''}</div>`;
         repliesHtml += exportMode
             ? `<div class="or-forum-floor-row or-export-row" data-seq="${r.ts}">${exportCheckHtml('forum-export-pick', r.ts, isSelected(r.ts))}<div class="or-export-row-body">${floorBody}</div></div>`
@@ -149,7 +149,7 @@ export function renderForumThreadHtml({
         ${hasDraft && d.zh && d.zh !== d.text ? `<div class="or-forum-composer-zh">${escapeHtml(d.zh)}</div>` : ''}`;
 
     const opBody = `<div class="or-forum-op-title">${escapeHtml(thread.title)}</div>
-                <div class="or-forum-op-author">${escapeHtml(authorLabel(world, thread, thread.threadId))} · ${formatRelativeTime(thread.worldTime, forumNow)}${exportMode ? '' : starBtn}</div>
+                <div class="or-forum-op-author"><span class="or-forum-floor-num">1F</span>${escapeHtml(authorLabel(world, thread, thread.threadId))} · ${formatRelativeTime(thread.worldTime, forumNow)}${exportMode ? '' : starBtn}</div>
                 <div class="or-forum-op-body">${escapeHtml(thread.body)}${thread.zh && thread.zh !== thread.body ? `<div class="or-zh">${escapeHtml(thread.zh)}</div>` : ''}</div>`;
     const opHtml = exportMode
         ? `<div class="or-forum-op or-export-row">${exportCheckHtml('forum-export-pick', 'op', isSelected('op'))}<div class="or-export-row-body">${opBody}</div></div>`
