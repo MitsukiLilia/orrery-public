@@ -870,10 +870,12 @@ export async function fetchCustomApiModels(customApi) {
     return [...new Set(ids)].sort((a, b) => a.localeCompare(b));
 }
 
-// 有的 OpenAI 兼容网关会无视 stream:false 强行回 SSE(真机实测:服务端 .json() 解析「data: {…」直接炸)。
-// 独立 API 通道自带装甲:显式非流式 + 响应嗅探,收到 SSE 也逐行拼装出全文。
+// 独立 API 通道走流式(v0.31.1):非流式请求要等整份写完才回第一个字节,论坛这种一次写很多的请求
+// 会在静默期被网关按超时掐断;流式一路有数据,连接不会闲着。界面上仍是整份到齐才落账,这里只是
+// 把响应读完再逐行拼出全文。响应嗅探照旧:网关无视 stream 回了整份 JSON 也认。
 function parseSseText(text) {
     let out = '';
+    let errMsg = '';
     for (const line of text.split('\n')) {
         const l = line.trim();
         if (!l.startsWith('data:')) continue;
@@ -881,9 +883,12 @@ function parseSseText(text) {
         if (payload === '[DONE]') break;
         try {
             const j = JSON.parse(payload);
+            if (j?.error) errMsg = String(j.error?.message || j.error);
             out += j?.choices?.[0]?.delta?.content ?? j?.choices?.[0]?.message?.content ?? '';
         } catch { /* 跳过坏行 */ }
     }
+    // 流到一半上游报错:没拿到正文就把原话抛出去,别当成「模型回了空」
+    if (!out && errMsg) throw new Error(`独立 API 报错:${errMsg}`);
     return out;
 }
 
@@ -898,12 +903,13 @@ async function callCustomApi(customApi, systemPrompt, userContent, responseLengt
             model: customApi.model,
             messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }],
             max_tokens: responseLength || RESPONSE_BUDGET,
-            stream: false,
+            stream: true,
         }),
     });
     if (!res.ok) throw new Error(`独立 API HTTP ${res.status}`);
     const text = await res.text();
-    if (text.trimStart().startsWith('data:')) return parseSseText(text);
+    // 流式响应的开头不一定是 data:——网关常先发「: keepalive」注释行或 event: 行,所以按「有没有 data: 行」认
+    if (/^\s*data:/m.test(text)) return parseSseText(text);
     try {
         const data = JSON.parse(text);
         return data?.choices?.[0]?.message?.content ?? '';
