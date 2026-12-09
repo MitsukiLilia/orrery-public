@@ -906,7 +906,11 @@ async function callCustomApi(customApi, systemPrompt, userContent, responseLengt
             stream: true,
         }),
     });
-    if (!res.ok) throw new Error(`独立 API HTTP ${res.status}`);
+    if (!res.ok) {
+        // 带上响应正文的开头:只有状态码看不出是额度、鉴权还是上游挂了
+        const detail = (await res.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 160);
+        throw new Error(`独立 API HTTP ${res.status}${detail ? ` ${detail}` : ''}`);
+    }
     const text = await res.text();
     // 流式响应的开头不一定是 data:——网关常先发「: keepalive」注释行或 event: 行,所以按「有没有 data: 行」认
     if (/^\s*data:/m.test(text)) return parseSseText(text);
@@ -964,17 +968,24 @@ export async function callLLM(ctx, systemPrompt, userContent, { profileId, custo
 }
 
 async function generateJsonWithRetry(ctx, systemPrompt, userContent, settings) {
+    let lastErr = null;
+    let gotText = false;
     for (let i = 0; i < 2; i++) {
         let raw = '';
         try {
             raw = await callLLM(ctx, systemPrompt, userContent, settings);
         } catch (err) {
             console.error('[Orrery] LLM 调用失败', err);
+            lastErr = err;
             continue;
         }
+        gotText = true;
         const parsed = parseLenientJson(raw);
         if (parsed) return parsed;
     }
+    // 两次都是请求本身失败(网络、鉴权、上游报错),模型一个字都没回:把原话抛给界面,
+    // 不压成「模型没给出能用的结果」——那句话会让人以为是模型写坏了,其实请求根本没成。
+    if (lastErr && !gotText) throw lastErr;
     return null;
 }
 
