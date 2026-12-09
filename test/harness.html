@@ -768,7 +768,11 @@
     let capturedShopSystemPrompt = null;
     let capturedShopUserContent = null;
 
+    // M17 断言用:SNS 主生成(H)/SNS 搜索(N)/浏览器主生成(J)/网页快照(M)四路各存最近一次成品 systemPrompt 与 userContent。
+    const capturedM17 = {};
+
     function mockGenerate(systemPrompt, userContent) {
+        { const k = systemPrompt.includes('登录中的 SNS') ? 'H' : systemPrompt.includes('搜索栏搜了一个词') ? 'N' : systemPrompt.includes('静态快照') ? 'M' : systemPrompt.includes('浏览器「Astrolabe」') ? 'J' : null; if (k) capturedM17[k] = { sp: systemPrompt, uc: userContent }; }
         if (document.getElementById('fxBroken').checked) return '(不知道你在说什么，我拒绝回答。)';
         const fence = document.getElementById('fxFence').checked;
         const emptyMore = document.getElementById('fxEmptyB').checked;
@@ -1887,6 +1891,12 @@
             ['PROMPT_G2 含路由词「匿名掲示板上这个帖子的后续」', generator.PROMPT_G2.includes('匿名掲示板上这个帖子的后续')],
             ['PROMPT_F2/G2 都含 {{PUBLIC_RULE}} 与 {{REL_BASE}} 占位', ['PROMPT_F2', 'PROMPT_G2'].every(k => generator[k].includes('{{PUBLIC_RULE}}') && generator[k].includes('{{REL_BASE}}'))],
             ['PUBLIC_RULE 是导出的常量,定义了公开事件与私密剧情', typeof generator.PUBLIC_RULE === 'string' && generator.PUBLIC_RULE.includes('公开事件') && generator.PUBLIC_RULE.includes('私密剧情')],
+            // M17 拆三堵墙:源文本契约。
+            ['PROMPT_M/H/N/J 源文本都含 {{PUBLIC_RULE}} 占位', ['PROMPT_M', 'PROMPT_H', 'PROMPT_N', 'PROMPT_J'].every(k => generator[k].includes('{{PUBLIC_RULE}}'))],
+            ['PROMPT_M 不再含「绝不提及主线剧情或当事人」,含 {{AGE_RULE}} 占位与新闻流派', !generator.PROMPT_M.includes('绝不提及主线剧情或当事人') && generator.PROMPT_M.includes('{{AGE_RULE}}') && generator.PROMPT_M.includes('/ニュース・専門メディアの記事(')],
+            ['PROMPT_M 不含 {{REL_BASE}}(私下关系不进公共网页)', !generator.PROMPT_M.includes('{{REL_BASE}}')],
+            ['PUBLIC_RULE 含新插入的两句(私人往来按私密;公开人物私下行踪与身边人不因 TA 而公开)', generator.PUBLIC_RULE.includes('当事人之间的私人往来,就算发生在有旁人的地方,也按私密处理') && generator.PUBLIC_RULE.includes('TA 私下的行踪与往来、TA 身边不公开的人(亲友、随行者)不因 TA 而公开') && generator.PUBLIC_RULE.indexOf('不抢跑:') > generator.PUBLIC_RULE.indexOf('被公众认出')],
+            ['PROMPT_H 原则 4 两类关注、原则 13 含公开账号', generator.PROMPT_H.includes('主人的表垢关注两类账号') && generator.PROMPT_H.includes('关注表为空视为首次,按上面两类补齐表垢的关注。') && generator.PROMPT_H.includes('单向关注的公开账号(有这样的领域时 1〜4 个')],
             ['PROMPT_A 含「家族群 3〜6 人」', generator.PROMPT_A.includes('家族群 3〜6 人')],
             ['PROMPT_R 含「手机通讯录」', generator.PROMPT_R.includes('手机通讯录')],
             ['PROMPT_F2 含「{{THREAD_COUNT_RULE}}」', generator.PROMPT_F2.includes('{{THREAD_COUNT_RULE}}')],
@@ -2027,6 +2037,37 @@
         return out;
     }
 
+    // M17:四条提示词的成品(侧信道捕获)与网页快照材料。
+    async function assertM17Assembled() {
+        const out = [];
+        const wk = `__m17_assert_${Date.now()}`;
+        try {
+            await store.setOwner(wk, 'テスト主人');
+            const o = { worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false }, owner: 'テスト主人', language: 'zh', excludeTags: '', allowUserContact: false };
+            for (const k of Object.keys(capturedM17)) delete capturedM17[k];
+            await generator.generateMoreSns(ctx, store, o);
+            await generator.generateSnsSearch(ctx, store, { ...o, word: 'M17検索' });
+            await generator.generateMoreBrowser(ctx, store, o);
+            const visit = [...foldWorld(await store.getEntriesForWorld(wk)).visits.values()][0];
+            if (visit) await generator.generateWebSnapshot(ctx, store, { ...o, visitId: visit.visitId });
+            for (const k of ['H', 'N', 'J', 'M']) {
+                const sp = capturedM17[k]?.sp || '';
+                out.push([`${k} 成品:已捕获、无残留 {{PUBLIC_RULE}}、带 PUBLIC_RULE 原文`, !!sp && !sp.includes('{{PUBLIC_RULE}}') && sp.includes(generator.PUBLIC_RULE)]);
+            }
+            const spM = capturedM17.M?.sp || '', ucM = capturedM17.M?.uc || '';
+            out.push(['M 成品:无残留 {{AGE_RULE}},含年龄底线原文,不含 RELATION_BASE', !!spM && !spM.includes('{{AGE_RULE}}') && spM.includes(generator.AGE_RULE) && !spM.includes(generator.RELATION_BASE)]);
+            out.push(['M 成品:不再含「绝不提及主线剧情或当事人」', !!spM && !spM.includes('绝不提及主线剧情或当事人')]);
+            out.push(['网页快照材料含整本正文背景段(抬头「仅作背景」),且排在【页面标题】之前', !!visit && ucM.includes('【故事正文(从开头到现在的完整经过,仅作背景') && ucM.indexOf('【故事正文') < ucM.indexOf('【页面标题】')]);
+            out.push(['网页快照材料里的世界书抬头仍保留「但仍然不知道主角是谁」(此条只在激活世界书时出现,无世界书则略)', !ucM.includes('【世界观背景(激活的世界书条目;') || ucM.includes('但仍然不知道主角是谁')]);
+        } finally {
+            await store.wipeWorld(wk);
+        }
+        const news = generator.applyMode(generator.PROMPT_Q, 'local');
+        out.push(['新闻态 names/fact 不再含「绝不写真名」,含公开身份登台或履职', !news.includes('绝不写真名') && news.includes('只有在这件事里以公开身份登台或履职的人物,写公开的称呼与名字') && news.includes('拿不准时匿名')]);
+        out.push(['门户态不动(仍是「组织成员」)', generator.applyMode(generator.PROMPT_Q, 'org').includes('正文人物在这里只以「组织成员」的面目出现。')]);
+        return out;
+    }
+
     async function runM14Assertions() {
         const out = document.getElementById('m14AssertResult');
         out.textContent = '运行中…';
@@ -2043,6 +2084,7 @@
             ['8. v0.25.1 旧実名楼折掉/草稿温度/消息铺开', await assertV0251()],
             ['9. v0.28.0 正文里的手机往来落档', await assertStoryMessages()],
             ['10. v0.28.0 主人=user 换边', await assertOwnerIsUser()],
+            ['11. M17 拆三堵墙(成品提示词与网页快照材料)', await assertM17Assembled()],
         ];
         let allPass = true;
         const lines = [];
