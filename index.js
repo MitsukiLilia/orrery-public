@@ -17,7 +17,7 @@ function waitForExtensionsMenu(cb) {
 
 // 自报家门:排查「更新了却在跑旧码」(酒馆本地/全局双副本、静默 pull 失败)时,
 // 让实际加载的这份代码自己在控制台亮明版本——比对扩展管理器显示的版本号即知真伪。
-export const ORRERY_VERSION = '0.32.0';
+export const ORRERY_VERSION = '0.32.1';
 console.info(`[Orrery] v${ORRERY_VERSION} 已加载 · 输出预算 65500`);
 
 function main() {
@@ -28,6 +28,28 @@ function main() {
     // 设置默认值的归一化在 ui/shell.js 的 settings() 里统一做,这里不重复定义一份
 
     let menuDot = null, fab = null, fabDot = null;
+
+    // 悬浮球登记处(与其他插件共用的页面级约定,各自内联):报到后,收纳方把 hub.active 置真时不画自己的球。
+    // 没有收纳方时 active 一直是假,下面这几行不改变任何表现。魔杖菜单项和它上面的点不走这里。
+    const fabHub = (globalThis.__stFabDock ??= { v: 1, entries: new Map(), active: false });
+    const FAB_HUB_ID = 'orrery';
+    const fabHubChanged = () => document.dispatchEvent(new CustomEvent('stfabdock:change'));
+    let badgeOn = false;
+    function syncFabHub(show) {
+        const had = fabHub.entries.get(FAB_HUB_ID);
+        if (!show) {
+            if (had) { fabHub.entries.delete(FAB_HUB_ID); fabHubChanged(); }
+            return;
+        }
+        if (had && had.alert === badgeOn) return;
+        fabHub.entries.set(FAB_HUB_ID, {
+            id: FAB_HUB_ID, name: 'Orrery', label: '小手机', icon: ICON_WAND_MENU, dotColor: '#C7D7E1',
+            open: () => shell.toggle(), alert: badgeOn,
+        });
+        fabHubChanged();
+    }
+    const syncFabDocked = () => fab?.classList.toggle('orrery-docked', fabHub.active === true);
+    document.addEventListener('stfabdock:active', syncFabDocked);
 
     // 红点走「水位推导」:装插件前的存量楼层、流式丢事件都能亮(与 generator 的 pending 推导同源)。
     // 两个 app 各存各的水位(M1 水位重构),这里只关心"有没有任一 app 落后",具体哪个 app 亮由
@@ -78,16 +100,18 @@ function main() {
 
     async function refreshBadge() {
         ensureFab();
-        const show = (await hasNewRipples()) ? 'block' : 'none';
+        badgeOn = await hasNewRipples();
+        const show = badgeOn ? 'block' : 'none';
         if (menuDot) menuDot.style.display = show;
         if (fabDot) fabDot.style.display = show;
+        if (fab) syncFabHub(true);
     }
 
     // 悬浮球:主入口(真机首反馈:光有魔杖菜单项找不到)。竖向可拖、右侧贴边、位置记忆;设置里可关。
     function ensureFab() {
         const s = ctx.extensionSettings.orrery || {};
         const show = s.showFab !== false; // 默认开
-        if (!show) { fab?.remove(); fab = null; fabDot = null; return; }
+        if (!show) { fab?.remove(); fab = null; fabDot = null; syncFabHub(false); return; }
         if (fab) return;
         fab = document.createElement('div');
         fab.id = 'orrery-fab';
@@ -95,6 +119,8 @@ function main() {
         if (Number.isFinite(s.fabTop)) fab.style.top = s.fabTop + 'px';
         document.body.appendChild(fab);
         fabDot = fab.querySelector('.orrery-fab-dot');
+        syncFabHub(true);
+        syncFabDocked(); // 报到后收纳方可能当场把 active 置真
 
         let drag = null;
         fab.addEventListener('pointerdown', (e) => {

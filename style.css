@@ -42,6 +42,8 @@
 }
 #orrery-fab:active { opacity: 1; }
 #orrery-fab svg { width: 20px; height: 20px; pointer-events: none; }
+/* 被收纳方收进去时不画自己的球(fixed 定位,本来就不占位;位置记忆只在拖完时写,不受影响) */
+#orrery-fab.orrery-docked { visibility: hidden; pointer-events: none; }
 .orrery-fab-dot {
     display: none;
     position: absolute;
