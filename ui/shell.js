@@ -196,7 +196,7 @@ function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoS
                     <span class="or-row-label">楼层更新后自动刷新</span>
                     <button class="or-switch ${s.autoRefresh ? 'on' : ''}" data-action="toggle-field" data-field="autoRefresh"></button>
                 </div>
-                <div class="or-row-note">开 = 酒馆出新楼层就自动生成一批余波;关 = 只亮红点,由你手动刷新。</div>
+                <div class="or-row-note">开 = 酒馆每写完一楼回复就自动生成一批余波;关 = 只亮红点,由你手动刷新。</div>
             </div>
             <button class="or-row or-row-nav" data-action="open-profile-picker">
                 <span class="or-row-label" style="flex:1">生成模型</span>
@@ -243,7 +243,7 @@ function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoS
 }
 
 function renderProfilePickerHtml(profiles, currentProfileId) {
-    const rows = [{ id: '', label: '跟随酒馆当前连接' }, ...profiles.map(p => ({ id: p.id, label: p.name }))];
+    const rows = [{ id: '', label: '跟随酒馆当前连接' }, ...profiles.filter(p => p?.['custom-connection']?.excluded !== true).map(p => ({ id: p.id, label: p.name }))]; // 排除了「自定义连接」的配置不能单独发请求,不列出来
     return `
         <div class="or-header"><button class="or-back-btn" data-action="back">${ICON_BACK}</button><span class="or-header-title">生成模型</span></div>
         <div class="or-list">${rows.map(r => `
@@ -258,8 +258,9 @@ function renderProfilePickerHtml(profiles, currentProfileId) {
  * @param {() => void} [onExternalChange] 手机内生成/清空 pending 后回调——用来刷新魔杖菜单红点
  *   (那个红点在 light DOM,不在这份 shadow 树里,回滚触发的刷新走 index.js 自己的事件监听,
  *   但"生成更多"/"刷新"是手机内部发起的动作,没有对应的酒馆事件,得靠这个回调补上)
+ * @param {() => void} [onAutoRetry] 被生成锁挡下的自动刷新在锁释放后要补跑时回调(计时器在 index.js)
  */
-export function createShell(ctx, onExternalChange) {
+export function createShell(ctx, onExternalChange, onAutoRetry) {
     let host = null, shadow = null, root = null, screenEl = null, toastEl = null, statusClockEl = null;
     let navStack = [{ type: 'grid' }];
     let lastWorldKey;               // 上次渲染时的世界;变了就把导航栈清回网格(见 render)
@@ -743,7 +744,8 @@ export function createShell(ctx, onExternalChange) {
             // 生成期间被挡下的那次自动刷新,在锁刚释放的此刻补跑——见 autoQueued 的长注。
             if (app === 'messenger' && autoQueued) {
                 autoQueued = false;
-                if (settings().autoRefresh) setTimeout(() => { autoGenerate(); }, 400);
+                // 不直接跑:此刻酒馆可能正在写下一楼,交回 index.js 那个计时器,由它等写完
+                onAutoRetry?.();
             }
         }
     }
@@ -795,7 +797,7 @@ export function createShell(ctx, onExternalChange) {
             const result = await continueThread(ctx, store, {
                 worldKey, threadId: top.threadId, floorWindow: s.floorWindow, summaryThreshold: s.summaryThreshold,
                 profileId: s.profileId || null, customApi: s.customApi, owner, language: s.language,
-                excludeTags: s.excludeTags || '',
+                excludeTags: s.excludeTags || '', allowUserContact: !!s.allowUserContact,
                 count: s.threadReplyBatch,
             });
             if (result?.ok && result.added > 0) {
@@ -2020,7 +2022,7 @@ export function createShell(ctx, onExternalChange) {
      * ⚠️撞上生成锁时**排队**,不是丢弃——真机复现过的「自动刷新有时不生效」就死在这里:
      * 连发两条,第一条触发的生成要跑四十几秒,第二条的自动刷新在这期间撞锁。旧版直接静默丢弃,
      * 那层楼从此没人管(除非又来新楼层);按次数重试也不行,重试窗口比一次生成还短,数完就放弃。
-     * 改成挂个标记,由 runGeneration 的 finally 在锁刚释放时补跑——生成多慢都等得到。
+     * 改成挂个标记,由 runGeneration 的 finally 在锁刚释放时叫自动刷新的计时器再来一次——生成多慢都等得到。
      */
     async function autoGenerate() {
         if (busy.messenger) {

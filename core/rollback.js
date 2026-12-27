@@ -5,7 +5,8 @@ import { computeWorldKey, forkBranchWorld } from './world.js';
 /**
  * @param {object} ctx SillyTavern.getContext() 结果
  * @param {object} store core/store.js 的导出
- * @param {(worldKey: string|null) => void} onWorldChanged 世界变化后的回调(刷红点/重渲染)
+ * @param {(worldKey: string|null, info?: { userMessage?: boolean }) => void} onWorldChanged
+ *   世界变化后的回调(刷红点/重渲染/自动刷新)。userMessage=true 表示只是用户自己发了一条消息
  */
 export function registerRollback(ctx, store, onWorldChanged) {
     const { eventSource, eventTypes } = ctx;
@@ -13,7 +14,8 @@ export function registerRollback(ctx, store, onWorldChanged) {
     // 新楼层:pending 已改为完全由水位推导(见 core/generator.js),这里不再记账,
     // 只发信号让红点/网格重算——两个 app 各看各的水位,谁落后谁自己冒红点。
     function signalNewFloor() { onWorldChanged(computeWorldKey(ctx)); }
-    eventSource.on(eventTypes.MESSAGE_SENT, signalNewFloor);
+    // 用户自己的消息只管亮红点:这一轮还没完,回复写完另有 MESSAGE_RECEIVED,自动刷新等那一次
+    eventSource.on(eventTypes.MESSAGE_SENT, () => onWorldChanged(computeWorldKey(ctx), { userMessage: true }));
     eventSource.on(eventTypes.MESSAGE_RECEIVED, signalNewFloor);
     eventSource.on(eventTypes.CHARACTER_MESSAGE_RENDERED, signalNewFloor);
 

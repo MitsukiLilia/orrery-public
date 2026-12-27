@@ -17,7 +17,7 @@ function waitForExtensionsMenu(cb) {
 
 // 自报家门:排查「更新了却在跑旧码」(酒馆本地/全局双副本、静默 pull 失败)时,
 // 让实际加载的这份代码自己在控制台亮明版本——比对扩展管理器显示的版本号即知真伪。
-export const ORRERY_VERSION = '0.32.1';
+export const ORRERY_VERSION = '0.32.2';
 console.info(`[Orrery] v${ORRERY_VERSION} 已加载 · 输出预算 65500`);
 
 function main() {
@@ -148,19 +148,26 @@ function main() {
         fab.addEventListener('pointercancel', () => { drag = null; });
     }
 
-    const shell = createShell(ctx, refreshBadge);
+    const shell = createShell(ctx, refreshBadge, maybeAutoRefresh);
 
     // 自动刷新:开着时,楼层事件安定 1.6s 后自动跑一次主生成(一次调用刷一批)。
     // 生成完 pending 清空,后续 onWorldChanged 不会再触发——天然防循环。
     // ⏱ 判据用 hasPendingFloors 而不是 hasNewRipples——后者含「有未读」,拿它当触发器
     // 会在用户刷完不点开时一轮轮重复生成。
-    // 撞上生成锁的那一档不在这里补,交给 shell 的 autoQueued(锁一释放就补跑),
+    // 撞上生成锁的那一档不在这里补,交给 shell 的 autoQueued(锁一释放就回头再叫一次 maybeAutoRefresh),
     // 因为一次生成可能要四十几秒,在这里数着次数重试永远赶不上。
+    // ⏱ 一轮只刷一次:用户发消息不触发(见 rollback.js),酒馆正在写回复时也不跑——重新生成、swipe、
+    // 换聊天后马上发消息,都会让计时器在回复写到一半时到点。到点还在写就接着等,写完再跑;
+    // 全程只有这一个计时器,等待期间来了新楼层就重新计时,不会多跑一次。
     let autoTimer = null;
+    // 1.20 之前的酒馆没有 isGenerating,退回它挂在 body 上的「生成中」标记
+    const tavernGenerating = () => (typeof ctx.isGenerating === 'function'
+        ? ctx.isGenerating() : document.body.dataset.generating === 'true');
     function maybeAutoRefresh() {
-        if (!ctx.extensionSettings.orrery?.autoRefresh) return;
         clearTimeout(autoTimer);
+        if (!ctx.extensionSettings.orrery?.autoRefresh) return;
         autoTimer = setTimeout(async () => {
+            if (tavernGenerating()) { maybeAutoRefresh(); return; }
             if (!(await hasPendingFloors())) { refreshBadge(); return; }
             const r = await shell.autoGenerate();
             if (r?.skipped && r.skipped !== 'busy') console.info('[Orrery] 自动刷新未执行,原因:', r.skipped);
@@ -168,10 +175,10 @@ function main() {
         }, 1600);
     }
 
-    registerRollback(ctx, store, () => {
+    registerRollback(ctx, store, (_worldKey, { userMessage = false } = {}) => {
         refreshBadge();
         shell.onWorldChanged();
-        maybeAutoRefresh();
+        if (!userMessage) maybeAutoRefresh();
     });
 
     waitForExtensionsMenu((menu) => {

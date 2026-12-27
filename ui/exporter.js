@@ -324,7 +324,12 @@ async function runExport(buildHtml, bgColor) {
         let scale = 2;
         if (height * scale > 16000) scale = 1;
         if (height * scale > 16000) return { ok: false, error: 'too_long' }; // 不静默截断,交给调用方提示「少选一些再导」
-        const dataUrl = await modernScreenshot.domToPng(body, { scale });
+        // 截图库克隆根节点时会丢掉它的 margin,而 body 丢了 margin:0 就退回浏览器默认的 8px:
+        // 内容整体往右下挪 8px,左边上边露出透明边、右边下边被裁。这里在克隆出来的根节点上再清一次。
+        // 高度取整:内容高度常是小数,末行像素会只画半格、透出一条淡边。
+        const dataUrl = await modernScreenshot.domToPng(body, {
+            scale, height: Math.ceil(body.getBoundingClientRect().height), style: { margin: '0' },
+        });
         return { ok: true, dataUrl };
     } catch (err) {
         console.error('[Orrery] 导出出错', err);

@@ -2068,6 +2068,44 @@
         return out;
     }
 
+    // 12 「叙事另一方」用称呼混进来(你/あなた/{{user}}):联系人、群成员、群里的发言一起拦;正常名字不误伤。
+    async function assertUserReferences() {
+        const out = [];
+        const hit = ['你', '您', '我', '自己', '本人', '用户', '玩家', 'あなた', '君', '私', '自分', 'You', 'user', 'me', '{{user}}', '「你」', '店员(你)', '店员（用户）'];
+        const miss = ['李君', '君岛', '我孙子', '小林君', '拓海(君)', '用户体验部', '玩家俱乐部', 'Yousef', 'Meg', '母', '小满(同学)', ''];
+        out.push(['指代写法全部认得', hit.filter(n => !generator.isUserReference(n)).join('、') === '']);
+        out.push(['含这些字的正常名字不误伤', miss.filter(n => generator.isUserReference(n)).join('、') === '']);
+
+        const reply = { worldTime: '2026-08-10 22:15', threads: [
+            { threadId: 'c_you', newContact: { contactId: 'c_you', name: '你' }, messages: [{ sender: 'c_you', text: '在吗' }] },
+            { threadId: 'c_ok', newContact: { contactId: 'c_ok', name: '君岛' }, messages: [{ sender: 'c_ok', text: '收到' }, { sender: 'user', text: '替用户说的' }] },
+            { threadId: 'g_a', newGroup: { groupId: 'g_a', name: '值班群', members: [
+                { id: 'me', name: '我' }, { id: 'c_ok', name: '君岛' }, { id: 'c_b', name: '母' }, { id: 'c_x', name: 'あなた' }, { id: 'c_y', name: '{{user}}' }] },
+              messages: [{ sender: 'c_ok', text: '明天见' }, { sender: 'c_x', text: '替用户说的' }, { sender: '你', text: '替用户说的' }, { sender: 'me', text: '好' }] },
+        ] };
+        const run = async (allowUserContact) => {
+            const wk = `__m14_user_ref_${allowUserContact}_${Date.now()}`;
+            await store.setOwner(wk, 'テスト主人');
+            let prompt = '';
+            const mock = Object.create(ctx, { generateRaw: { value: async (o) => { prompt = o.prompt; return JSON.stringify(reply); } } });
+            await generator.generateMore(mock, store, {
+                worldKey: wk, floorWindow: 0, summaryThreshold: 40, profileId: null, customApi: { enabled: false },
+                owner: 'テスト主人', language: 'zh', excludeTags: '', allowUserContact,
+            });
+            const w = foldWorld(await store.getEntriesForWorld(wk));
+            await store.wipeWorld(wk);
+            return { w, prompt };
+        };
+        const off = await run(false), on = await run(true);
+        const texts = w => [...w.threads.values()].flatMap(t => t.messages.map(m => m.text));
+        out.push(['关:联系人「你」不进,正常名字进', !off.w.contacts.has('c_you') && off.w.contacts.has('c_ok')]);
+        out.push(['关:群成员拦下あなた与{{user}},主人(me)保留', off.w.groups.get('g_a')?.members.map(m => m.id).join() === 'me,c_ok,c_b']);
+        out.push(['关:替用户说的话一条都没有,别人的都在', texts(off.w).sort().join() === ['收到', '明天见', '好'].sort().join()]);
+        out.push(['关:材料里写明换称呼也不行', off.prompt.includes('换个写法同样不行')]);
+        out.push(['开:照单全收,也不带那句禁令', on.w.contacts.has('c_you') && on.w.groups.get('g_a')?.members.length === 5 && !on.prompt.includes('换个写法同样不行')]);
+        return out;
+    }
+
     async function runM14Assertions() {
         const out = document.getElementById('m14AssertResult');
         out.textContent = '运行中…';
@@ -2085,6 +2123,7 @@
             ['9. v0.28.0 正文里的手机往来落档', await assertStoryMessages()],
             ['10. v0.28.0 主人=user 换边', await assertOwnerIsUser()],
             ['11. M17 拆三堵墙(成品提示词与网页快照材料)', await assertM17Assembled()],
+            ['12. 叙事另一方用称呼混进来', await assertUserReferences()],
         ];
         let allPass = true;
         const lines = [];

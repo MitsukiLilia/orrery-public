@@ -739,6 +739,9 @@ export async function ensureRegexEngine() {
     return regexEngine;
 }
 
+// 前后缀不分大小写(酒馆 1.20 起官方的自动解析也是这样):模型偶尔把 <think> 写成 <Think>。
+const indexOfIgnoreCase = (text, needle) => text.search(new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
+
 // 思维链:只认 Reasoning 设置里的 prefix/suffix,不认标签名。
 // 宽容一格:前缀常被预设写进 assistant prefill(常见用法),不出现在消息体里——
 // 这时只要后缀在前半段出现,就把它之前的整段当思维链切掉。
@@ -748,9 +751,9 @@ function stripReasoning(ctx, text) {
     const pre = String(r.prefix || '').trim();
     const suf = String(r.suffix || '').trim();
     if (!suf) return text;
-    const end = text.indexOf(suf);
+    const end = indexOfIgnoreCase(text, suf);
     if (end === -1) return text;
-    const start = pre ? text.indexOf(pre) : -1;
+    const start = pre ? indexOfIgnoreCase(text, pre) : -1;
     if (start !== -1 && start < end) return text.slice(0, start) + text.slice(end + suf.length);
     if (end < text.length / 2) return text.slice(end + suf.length);
     return text;
@@ -944,11 +947,30 @@ function onPromptReady(eventData) {
     }
 }
 
+/**
+ * 设置里选的连接配置现在能不能拿来单独发请求。
+ * missing:配置已经被删掉(设置页这时显示的是「跟随酒馆当前连接」,所以照它说的走当前连接);
+ * excluded:酒馆 1.20 起可以在配置里排除「自定义连接」,这样的配置官方不让后台请求用。
+ * 查不到配置列表时返回 ok,原样交给官方。
+ */
+export function profileState(ctx, profileId) {
+    if (!profileId) return 'none';
+    const list = ctx.extensionSettings?.connectionManager?.profiles;
+    if (!Array.isArray(list)) return 'ok';
+    const profile = list.find(p => p?.id === profileId);
+    if (!profile) return 'missing';
+    return profile['custom-connection']?.excluded === true ? 'excluded' : 'ok';
+}
+
+export const PROFILE_EXCLUDED_MESSAGE = '这份连接配置排除了「自定义连接」,没法单独用它发请求。请换一份配置,或在连接配置里把自定义连接勾回去';
+
 export async function callLLM(ctx, systemPrompt, userContent, { profileId, customApi, responseLength } = {}) {
     if (customApi?.enabled && customApi.baseUrl && customApi.model) {
         return await callCustomApi(customApi, systemPrompt, userContent, responseLength);
     }
-    if (profileId && ctx.ConnectionManagerRequestService) {
+    const state = profileState(ctx, profileId);
+    if (state === 'excluded') throw new Error(PROFILE_EXCLUDED_MESSAGE);
+    if (state === 'ok' && ctx.ConnectionManagerRequestService) {
         const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }];
         const constructed = ctx.ConnectionManagerRequestService.constructPrompt(messages, profileId);
         const result = await ctx.ConnectionManagerRequestService.sendRequest(profileId, constructed, responseLength || RESPONSE_BUDGET);
@@ -1053,8 +1075,9 @@ export async function buildCastReference(ctx, floorTexts, ownerName) {
 
     const ownerParts = [];
     if (ch) {
+        // 卡面字段是原始文本,{{user}}/{{char}} 要自己换(世界书激活串酒馆已经换过,不用再管)
         const desc = [ch.description, ch.personality, ch.scenario].filter(Boolean).join('\n').trim();
-        if (desc) ownerParts.push(desc);
+        if (desc) ownerParts.push(subParams(ctx, desc));
     }
     ownerParts.push(...await liteBookEntries(ctx, charBook, [...floorTexts, ...charNames]));
 
@@ -1171,12 +1194,55 @@ export function otherSideName(ctx, owner) {
     return (ctx.name1 || '').trim();
 }
 
-function isUserSide(name, ctx, owner) {
+// 不写名字、只用称呼指代用户本人的写法(中日英),外加没替换掉的 {{user}}(两头的花括号先剥掉再比)。
+// 只认整个名字就是这个词:名字里碰巧带「君」「我」的人不受影响。
+const USER_REFERENCE_RE = new RegExp(`^(?:${[
+    '你', '您', '妳', '我', '俺', '咱', '用户', '用戶', '使用者', '玩家',
+    'あなた', 'アナタ', '貴方', '貴女', 'あんた', '君', 'きみ', 'キミ', '私', 'わたし', 'わたくし', '僕', 'ぼく', 'ボク', 'おれ', 'オレ',
+    'ユーザー', 'ユーザ', 'プレイヤー', 'you', 'me', 'user', 'player',
+].join('|')})(?:自己|本人|自身|様|さま)?$|^(?:自己|本人|自身|自分|ご本人様?|myself|yourself|the user)$`);
+
+/** 这个名字是不是在用称呼指代用户本人。「某称呼(你)」这样括号里注明的也算。 */
+export function isUserReference(name) {
+    const bare = s => s.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    const whole = String(name ?? '').normalize('NFKC').trim().toLowerCase(); // NFKC:全角括号与字母归到半角
+    if (USER_REFERENCE_RE.test(bare(whole))) return true;
+    const m = whole.match(/^([^()]*)\(([^()]*)\)$/);
+    if (!m) return false;
+    const [head, note] = [bare(m[1]), bare(m[2])];
+    return USER_REFERENCE_RE.test(head) || (note !== '君' && USER_REFERENCE_RE.test(note)); // 括号里的「君」是敬称
+}
+
+export function isUserSide(name, ctx, owner) {
+    if (!name) return false;
+    if (isUserReference(name)) return true;
     const u = otherSideName(ctx, owner);
-    if (!u || !name) return false;
+    if (!u) return false;
     const n = String(name).trim();
     return n === u || n.includes(u) || u.includes(n);
 }
+
+/** 群成员条目是不是叙事另一方。id 为 me 的是主人自己,写成「我」「自分」不算。 */
+function isUserMember(m, ctx, owner) {
+    if (String(m.id) === 'me' && isUserReference(m.name)) return false;
+    return isUserSide(m.name, ctx, owner);
+}
+
+/**
+ * 这条消息的作者是不是叙事另一方。blockedIds=本批里刚被拦下的联系人/群成员 id。
+ * 已在册的人按册上的名字认,且只认称呼写法(「你」那一类从来不该在册);用真名登记的是用户开过开关放进来的,不动。
+ * 不在册的 sender 是模型随手写的 id,只比整名——拿 id 做包含匹配会误伤。
+ */
+function isUserSender(sender, { threadId, world, blockedIds, ctx, owner }) {
+    if (sender === 'me' || sender == null) return false; // me 是主人
+    const id = String(sender);
+    if (blockedIds?.has(id)) return true;
+    const known = (world.groups.get(threadId)?.members || []).find(m => m.id === id)?.name ?? world.contacts.get(id)?.name;
+    return isUserReference(known ?? id) || (known == null && id.trim() === otherSideName(ctx, owner));
+}
+
+// 开关关着时追加在点名警示后面:提示词原来只点了名字,模型就改用「你」登记、在群里替 TA 说话。
+const NO_USER_NOTE = '这部手机目前不收 TA:不登记为联系人,不列为群成员,也不替 TA 发消息。换个写法同样不行:用「你」「我」「用户」「あなた」「user」这类称呼代替名字,或只写 TA 的职务、身份,都算。\n\n';
 
 // ── 楼层序列:与酒馆同源的 depth。──
 // 酒馆算 depth 用的是 coreChat(script.js:4332:先滤掉 is_system 楼层),而 orrery 此前直接拿
@@ -1807,7 +1873,7 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
     // 哪怕剧情里两人素未谋面(真机实测踩中)。指名道姓比抽象原则有效。
     const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
-        ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。除非剧情明确显示 TA 已与「${charName}」相识并交换了联系方式,否则「${userSideName}」不得出现在这部手机里;若现有联系人名册中没有 TA,大概率就是还不该有。\n\n`
+        ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。除非剧情明确显示 TA 已与「${charName}」相识并交换了联系方式,否则「${userSideName}」不得出现在这部手机里;若现有联系人名册中没有 TA,大概率就是还不该有。${allowUserContact ? '\n\n' : NO_USER_NOTE}`
         : '';
     const castRef = await buildCastReference(ctx, recentFloorTexts(ctx, excludeTags), charName);
     const notes = await buildInjectedNotes(ctx);
@@ -1843,6 +1909,7 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
     // 两个块落到同一条线程时(模型重复同一 threadId,或经身份归一后被合并),第二块若仍读旧快照,
     // 排出来的世界时刻会早于第一块刚写进去的消息,同线程内出现时间倒挂。
     const batchTail = new Map();
+    const blockedIds = new Set(); // 本批里被拦下的联系人/群成员 id:TA 们在群里的发言也一起拦
 
     for (const t of parsed.threads) {
         if (!t || !t.threadId) continue;
@@ -1850,6 +1917,8 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
 
         if (t.newContact?.name && !allowUserContact && isUserSide(t.newContact.name, ctx, charName)) {
             console.warn('[Orrery] 已拦下叙事另一方越界进通讯录:', t.newContact.name);
+            const id = String(t.newContact.contactId || '');
+            if (id && !world.contacts.has(id)) blockedIds.add(id);
         } else if (t.newContact?.contactId && t.newContact?.name && !world.contacts.has(String(t.newContact.contactId))) {
             const contactId = String(t.newContact.contactId);
             const payload = {
@@ -1860,12 +1929,15 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
             world.contacts.set(contactId, { ...payload, sourceFloor: added.sourceFloor, ts: added.ts });
         }
 
+        if (!allowUserContact && Array.isArray(t.newGroup?.members)) {
+            for (const m of t.newGroup.members) if (m?.id && m?.name && isUserMember(m, ctx, charName)) blockedIds.add(String(m.id));
+        }
         if (t.newGroup?.groupId && t.newGroup?.name && !world.groups.has(String(t.newGroup.groupId))) {
             const groupId = String(t.newGroup.groupId);
             const seenIds = new Set(); // 批内同 id 只收第一遍(同 runContactsGeneration)
             const members = (Array.isArray(t.newGroup.members) ? t.newGroup.members : [])
                 .filter(m => m?.id && m?.name)
-                .filter(m => allowUserContact || !isUserSide(m.name, ctx, charName))
+                .filter(m => allowUserContact || !isUserMember(m, ctx, charName))
                 .map(m => ({ id: String(m.id), name: String(m.name) }))
                 .filter(m => (seenIds.has(m.id) ? false : (seenIds.add(m.id), true)));
             if (members.length >= 2) { // 一个人不成群
@@ -1907,8 +1979,15 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
             }
             continue;
         }
+        // 旧版漏进来的「你」还躺在通讯录里(要不要删由用户定),开关关着就不再给这个人添消息
+        if (!allowUserContact && !isGroup && isUserReference(world.contacts.get(threadId).name)) {
+            console.warn('[Orrery] 已拦下叙事另一方的私聊:', threadId);
+            continue;
+        }
+        const own = t.messages.filter(m => m && m.text
+            && (allowUserContact || !isUserSender(m.sender, { threadId, world, blockedIds, ctx, owner: charName })));
         const normSender = s => (s === 'me' ? 'me' : (isGroup ? String(s) : threadId));
-        const valid = dropStoryDuplicates(t.messages.filter(m => m && m.text), world.threads.get(threadId)?.messages, normSender);
+        const valid = dropStoryDuplicates(own, world.threads.get(threadId)?.messages, normSender);
         // 线程尾优先取批内已写入的最后时刻(见上方 batchTail),没有才回落到批前快照
         const tail = batchTail.get(threadId) ?? world.threads.get(threadId)?.lastMessage?.displayTs;
         const times = layoutChatTimes(valid, anchor, tail, isGroup ? GROUP_WINDOW_MIN : DM_WINDOW_MIN);
@@ -1944,7 +2023,7 @@ async function runContactsGeneration(ctx, store, { worldKey, floorWindow, profil
     // 点名警示同 runMainGeneration 那段一字不改——通讯录登记同样要防模型把叙事另一方先验当熟人。
     const userSideName = otherSideName(ctx, charName);
     const caution = (userSideName && userSideName !== charName)
-        ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。除非剧情明确显示 TA 已与「${charName}」相识并交换了联系方式,否则「${userSideName}」不得出现在这部手机里;若现有联系人名册中没有 TA,大概率就是还不该有。\n\n`
+        ? `⚠️特别注意:正文是双人叙事,「${userSideName}」是叙事的另一方。除非剧情明确显示 TA 已与「${charName}」相识并交换了联系方式,否则「${userSideName}」不得出现在这部手机里;若现有联系人名册中没有 TA,大概率就是还不该有。${allowUserContact ? '\n\n' : NO_USER_NOTE}`
         : '';
     const castRef = await buildCastReference(ctx, recentFloorTexts(ctx, excludeTags), charName);
     const notes = await buildInjectedNotes(ctx);
@@ -1993,7 +2072,7 @@ async function runContactsGeneration(ctx, store, { worldKey, floorWindow, profil
         const seenIds = new Set();
         const members = (Array.isArray(g.members) ? g.members : [])
             .filter(m => m?.id && m?.name)
-            .filter(m => allowUserContact || !isUserSide(m.name, ctx, charName))
+            .filter(m => allowUserContact || !isUserMember(m, ctx, charName))
             .map(m => ({ id: String(m.id), name: String(m.name) }))
             .filter(m => (seenIds.has(m.id) ? false : (seenIds.add(m.id), true)));
         const existing = world.groups.get(groupId);
@@ -2028,7 +2107,7 @@ async function runContactsGeneration(ctx, store, { worldKey, floorWindow, profil
 
 // ── 线程内续聊:定向生成,允许返回空。──
 
-async function runThreadContinue(ctx, store, { worldKey, threadId, floorWindow, profileId, customApi, owner, language, excludeTags, count }) {
+async function runThreadContinue(ctx, store, { worldKey, threadId, floorWindow, profileId, customApi, owner, language, allowUserContact, excludeTags, count }) {
     await ensureRegexEngine();
     const world = foldWorld(await store.getEntriesForWorld(worldKey));
     const thread = world.threads.get(threadId);
@@ -2090,7 +2169,10 @@ async function runThreadContinue(ctx, store, { worldKey, threadId, floorWindow, 
     // 更新的线程被点开续聊时,不该让它的时刻落回比其他 app 更早的过去——地板抬到整部手机的现在。
     const anchor = Math.max(thread.lastMessage?.displayTs ?? 0, world.worldClock ?? 0) || Date.now();
     const normSender = s => (s === 'me' ? 'me' : (isGroup ? String(s) : threadId));
-    const valid = dropStoryDuplicates(parsed.messages.filter(m => m && m.text), thread.messages, normSender);
+    // 只管群聊:私聊的对面是用户自己点开的那个人,非 me 一律归 TA
+    const own = parsed.messages.filter(m => m && m.text
+        && (allowUserContact || !isGroup || !isUserSender(m.sender, { threadId, world, ctx, owner: charName })));
+    const valid = dropStoryDuplicates(own, thread.messages, normSender);
     const times = layoutChatTimes(valid, anchor, thread.lastMessage?.displayTs, isGroup ? GROUP_WINDOW_MIN : DM_WINDOW_MIN);
     for (let i = 0; i < valid.length; i++) {
         const m = valid[i];
@@ -2392,7 +2474,9 @@ async function runSnsMainGeneration(ctx, store, { worldKey, floorWindow, profile
         else if (castName) official = false;
 
         // ⭐user 硬防线:displayName 或 castName 匹配 ctx.name1 的新账号整条拒收(allowUserContact 开着才放行)
-        if (!allowUserContact && ((a.displayName && isUserSide(a.displayName, ctx, charName)) || (castName && isUserSide(castName, ctx, charName)))) {
+        // 主人自己的账号起名「私」「me」是第一人称自称,不算指代用户
+        const selfNamed = !!ownerRole && isUserReference(a.displayName);
+        if (!allowUserContact && ((a.displayName && !selfNamed && isUserSide(a.displayName, ctx, charName)) || (castName && isUserSide(castName, ctx, charName)))) {
             console.warn('[Orrery] 已拦下叙事另一方越界注册SNS账号:', a.displayName || castName);
             continue;
         }
