@@ -459,7 +459,9 @@
     position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%);
     background: var(--or-cocoa); color: var(--or-white); font-size: 12.5px;
     padding: 8px 16px; border-radius: 16px; opacity: 0; pointer-events: none;
-    transition: opacity .2s ease, transform .2s ease; z-index: 50; white-space: nowrap;
+    transition: opacity .2s ease, transform .2s ease; z-index: 50;
+    /* 短句一行;带原因的长句(请求失败、没能保存)折行,不伸出屏幕 */
+    width: max-content; max-width: calc(100% - 48px); box-sizing: border-box; text-align: center; overflow-wrap: anywhere;
 }
 .or-toast.show { opacity: .95; transform: translateX(-50%) translateY(-6px); }
 

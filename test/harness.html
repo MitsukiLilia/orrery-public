@@ -172,6 +172,12 @@
         </fieldset>
 
         <fieldset>
+            <legend>10. M18 断言:待修清单(备份出入口、写库失败归类、取消、报错原话、中间单删、主人身份归一)</legend>
+            <button class="mock-btn" id="runM18AssertBtn">运行全部断言</button>
+            <div id="m18AssertResult">(未运行)</div>
+        </fieldset>
+
+        <fieldset>
             <legend>M10 导出:手动触发完整管线(vendor 懒加载注入 → domToPng → 出图,供真机/CDP 验收用;三个按钮各走一条 fixture,后两个都带"跳选一条"验证「⋯」分隔与楼号/时间戳重算)</legend>
             <button class="mock-btn" id="m10ExportWebBtn">导出网页快照</button>
             <button class="mock-btn" id="m10ExportForumBtn">导出论坛选楼(跳选中间一楼)</button>
@@ -225,6 +231,8 @@
     import { renderShopListHtml, renderShopItemHtml, resolveShopItem } from '../apps/shop/app.js';
     import { renderThreadListHtml } from '../apps/messenger/app.js';
     import { escapeHtml } from '../core/escape.js';
+    import { findSingleDeleted, floorFingerprint } from '../core/rollback.js';
+    import { buildBackup, parseBackup } from '../core/backup.js';
     import {
         buildForumExportHtml, buildMessengerExportHtml, buildWebExportHtml, buildAlmanacExportHtml,
         exportWebSnapshot, exportForumThread, exportMessengerThread, exportAlmanacPage,
@@ -2324,7 +2332,7 @@
         const evilDet = renderShopItemHtml({ resolved: resolveShopItem(wEvil, 'order:od_e:0') });
         return [
             ['列表头:返回 + 标题 Libra + 刷新钮 data-action=shop-refresh', ordersZh.includes('data-action="back"') && ordersZh.includes('>Libra<') && ordersZh.includes('data-action="shop-refresh"')],
-            ['busy 时刷新钮 disabled 且换 spinner', busyHtml.includes('disabled') && busyHtml.includes('or-orrery-spinner') && !ordersZh.includes('or-orrery-spinner')],
+            ['busy 时刷新钮换成 spinner + 可点的取消', busyHtml.includes('data-action="cancel-gen"') && busyHtml.includes('data-app="shop"') && busyHtml.includes('or-orrery-spinner') && !ordersZh.includes('or-orrery-spinner')],
             ['两钮 tab 用 .or-shop-tabs + data-action=shop-select-tab(orders/cart)', ordersZh.includes('class="or-shop-tabs"') && ordersZh.includes('data-action="shop-select-tab" data-tab="orders"') && ordersZh.includes('data-action="shop-select-tab" data-tab="cart"')],
             ['orders tab:当前 tab 挂 on(购买记录)', /class="on" data-action="shop-select-tab" data-tab="orders"/.test(ordersZh) && /class="" data-action="shop-select-tab" data-tab="cart"/.test(ordersZh)],
             ['cart tab:当前 tab 挂 on(购物车)', /class="on" data-action="shop-select-tab" data-tab="cart"/.test(cartZh)],
@@ -2434,6 +2442,218 @@
         runM15Assertions().catch(err => {
             document.getElementById('m15AssertResult').textContent = `断言运行出错:${err?.message || err}`;
             console.error('[M15 断言]', err);
+        });
+    });
+
+    // ── M18:待修清单(docs/2026-12-10-待修清单.md)。涉账本的用真实 IndexedDB 加临时 worldKey,跑完即清。──
+    async function assertM18Rollback() {
+        const out = [];
+        const f = (...a) => a.map(x => `t${x}|甲|0`);
+        out.push(['中间少一层:认出下标', findSingleDeleted(f(0, 1, 2, 3, 4), f(0, 1, 3, 4)) === 2]);
+        out.push(['少的是末层:返回末层下标(调用方照旧倒带)', findSingleDeleted(f(0, 1, 2), f(0, 1)) === 2]);
+        out.push(['少了两层 / 没少 / 别处也变了:认不出', findSingleDeleted(f(0, 1, 2, 3), f(0, 3)) === null
+            && findSingleDeleted(f(0, 1), f(0, 1)) === null && findSingleDeleted(f(0, 1, 2, 3), f(0, 2, 9)) === null]);
+        out.push(['指纹不看正文', floorFingerprint({ send_date: 'x', name: '甲', is_user: false, mes: 'a' }) === floorFingerprint({ send_date: 'x', name: '甲', is_user: false, mes: 'b' })]);
+
+        const wk = `__m18_shift_${Date.now()}`;
+        for (const sf of [0, 2, 3, 5]) await store.addEntry({ worldKey: wk, sourceFloor: sf, app: 'memo', type: 'memo_note', payload: { noteId: `n${sf}`, text: 'x', worldTime: sf } });
+        await store.setWatermark(wk, 'messenger', 5);
+        await store.setWatermark(wk, 'memo', 3);
+        await store.setWatermark(wk, 'sns', 1);
+        const epoch = store.getRollbackEpoch();
+        const moved = await store.shiftFloorsAfter(wk, 3);
+        const floors = (await store.getEntriesForWorld(wk)).map(e => e.sourceFloor).join();
+        out.push(['删第 3 层:它和它后面的条目各前移一位,前面的不动,一条不删', floors === '0,2,2,4' && moved === 2]);
+        out.push(['水位同样前移,没到那层的不动', await store.getWatermark(wk, 'messenger') === 4 && await store.getWatermark(wk, 'memo') === 2 && await store.getWatermark(wk, 'sns') === 1]);
+        out.push(['在飞的生成作废(纪元前进)', store.getRollbackEpoch() > epoch]);
+        await store.wipeWorld(wk);
+        return out;
+    }
+
+    async function assertM18Backup() {
+        const out = [];
+        const a = `__m18_bak_a_${Date.now()}`, b = `__m18_bak_b_${Date.now()}`;
+        await store.setOwner(a, '备份主人');
+        await store.addEntry({ worldKey: a, sourceFloor: 0, app: 'messenger', type: 'contact', payload: { contactId: 'c1', name: '甲' } });
+        await store.addEntry({ worldKey: a, sourceFloor: 4, app: 'messenger', type: 'chat_message', payload: { threadId: 'c1', sender: 'c1', text: '在吗', worldTime: 1 } });
+        await store.setWatermark(a, 'messenger', 4);
+        await store.toggleStar(a, 'tw:1');
+        const text = JSON.stringify(buildBackup(await store.dumpWorld(a), { pluginVersion: 't', chatLength: 5 }));
+        out.push(['导出的文件里没有物理主键和 worldKey', !text.includes('_key') && !text.includes(a)]);
+        const parsed = parseBackup(text);
+        out.push(['读回:主人、条数、最高楼层、导出时楼数', parsed.owner === '备份主人' && parsed.entries.length === 2 && parsed.maxFloor === 4 && parsed.chatLength === 5]);
+
+        await store.setOwner(b, '旧主人');
+        await store.addEntry({ worldKey: b, sourceFloor: 1, app: 'memo', type: 'memo_note', payload: { noteId: 'old', text: '旧的', worldTime: 1 } });
+        await store.replaceWorld(b, parsed);
+        const eb = await store.getEntriesForWorld(b), ea = await store.getEntriesForWorld(a);
+        const wb = foldWorld(eb);
+        out.push(['导入:旧内容整个换掉,条目与原世界一致(id/ts/楼层/内容)', eb.length === 2
+            && eb.every((e, i) => e.id === ea[i].id && e.ts === ea[i].ts && e.sourceFloor === ea[i].sourceFloor && e.worldKey === b)
+            && wb.threads.get('c1')?.messages[0]?.text === '在吗']);
+        out.push(['导入:主人、水位、星标都跟过来', await store.getOwner(b) === '备份主人' && await store.getWatermark(b, 'messenger') === 4 && !!(await store.getStarred(b))['tw:1']]);
+        const added = await store.addEntry({ worldKey: b, sourceFloor: 5, app: 'memo', type: 'memo_note', payload: { noteId: 'n', text: 'x', worldTime: 9 } });
+        out.push(['导入后新写的条目排在导入条目之后', added.ts > Math.max(...eb.map(e => e.ts))]);
+
+        const bad = t => { try { parseBackup(t); return ''; } catch (e) { return e.message; } };
+        out.push(['不是 JSON / 不是 Orrery 备份 / 条目残缺 / 版本太新:都拒收并说明', !!bad('abc') && !!bad('{"format":"x"}')
+            && !!bad(JSON.stringify({ format: 'orrery-world', version: 1, entries: [{ app: 'memo' }] }))
+            && bad(JSON.stringify({ format: 'orrery-world', version: 99, entries: [] })).includes('更新')]);
+        out.push(['条目里多出来的字段不带进库', !('evil' in parseBackup(JSON.stringify({ format: 'orrery-world', version: 1, entries: [{ app: 'memo', type: 'memo_note', payload: {}, ts: 1, evil: 1, _key: 7, worldKey: 'x' }] })).entries[0])]);
+        await store.wipeWorld(a); await store.wipeWorld(b);
+        return out;
+    }
+
+    async function assertM18Errors() {
+        const out = [];
+        let err = null;
+        try { await store.addEntry({ worldKey: '__m18_err', sourceFloor: 0, app: 'memo', type: 'memo_note', payload: { f() {} } }); } catch (e) { err = e; }
+        out.push(['写库失败是单独一类,带原因', err instanceof store.StoreWriteError && !!err.message]);
+        out.push(['空间不足说人话', new store.StoreWriteError({ name: 'QuotaExceededError' }).message.includes('存储空间满了')]);
+
+        const ex = (m, cause, o) => generator.explainRequestError(new Error(m, cause ? { cause: new Error(cause) } : undefined), o).message;
+        out.push(['酒馆包起来的原因带出来', ex('API request failed', 'Forbidden') === '请求失败:Forbidden' && ex('API request failed: Got response status 502', 'Got response status 502') === '请求失败:Got response status 502']);
+        out.push(['酒馆没给原因时指路后台日志', ex('API request failed').includes('后台')]);
+        out.push(['酒馆线路超时:建议配独立 API;独立 API 自己超时不说这句', ex('API request failed', 'Got response status 504').includes('独立 API') && ex('Request timed out').includes('独立 API')
+            && !ex('独立 API HTTP 504 Gateway Timeout', null, { viaCustomApi: true }).includes('可以在设置里')]);
+        out.push(['别的错误原样不动', ex('先填 Base URL') === '先填 Base URL']);
+        return out;
+    }
+
+    async function assertM18Cancel() {
+        const out = [];
+        // 裸调用:掐不断,取消后不再等
+        {
+            const ac = new AbortController();
+            let finish;
+            const mock = Object.create(ctx, { generateRaw: { value: () => new Promise(r => { finish = r; }) } });
+            const p = generator.callLLM(mock, 'sys', 'user', { profileId: null, customApi: { enabled: false, signal: ac.signal } });
+            setTimeout(() => ac.abort(), 20);
+            let e = null; try { await p; } catch (x) { e = x; }
+            finish('{}');
+            out.push(['跟随酒馆当前连接:取消后立刻放手', e instanceof generator.GenerationCancelled]);
+        }
+        // 独立 API:信号交给 fetch,请求真的被掐
+        {
+            const ac = new AbortController();
+            const realFetch = window.fetch;
+            let got = null;
+            window.fetch = (_url, init) => new Promise((_, reject) => { got = init.signal; init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))); });
+            let e = null;
+            try {
+                const p = generator.callLLM(ctx, 'sys', 'user', { customApi: { enabled: true, baseUrl: 'http://x.invalid/v1', model: 'm', apiKey: '', signal: ac.signal } });
+                setTimeout(() => ac.abort(), 20);
+                await p;
+            } catch (x) { e = x; } finally { window.fetch = realFetch; }
+            out.push(['独立 API:取消信号交到了请求上,结果认作取消', got === ac.signal && e instanceof generator.GenerationCancelled]);
+        }
+        // 连接配置:信号交给酒馆
+        {
+            const ac = new AbortController();
+            let got = null;
+            const mock = Object.create(ctx, {
+                extensionSettings: { value: { connectionManager: { profiles: [{ id: 'p1' }] } } },
+                ConnectionManagerRequestService: { value: {
+                    constructPrompt: m => m,
+                    sendRequest: (_id, _p, _max, custom) => new Promise((_, reject) => { got = custom?.signal; custom.signal.addEventListener('abort', () => reject(new Error('API request failed', { cause: new DOMException('aborted', 'AbortError') }))); }),
+                } },
+            });
+            const p = generator.callLLM(mock, 'sys', 'user', { profileId: 'p1', customApi: { enabled: false, signal: ac.signal } });
+            setTimeout(() => ac.abort(), 20);
+            let e = null; try { await p; } catch (x) { e = x; }
+            out.push(['连接配置:取消信号交给了酒馆,结果认作取消', got === ac.signal && e instanceof generator.GenerationCancelled]);
+        }
+        // 取消不重试
+        {
+            const ac = new AbortController();
+            let calls = 0;
+            const wk = `__m18_cancel_${Date.now()}`;
+            await store.setOwner(wk, 'テスト主人');
+            const mock = Object.create(ctx, { generateRaw: { value: () => { calls++; return new Promise(() => {}); } } });
+            const p = generator.generateMore(mock, store, { worldKey: wk, floorWindow: 0, summaryThreshold: 40, profileId: null, customApi: { enabled: false, signal: ac.signal }, owner: 'テスト主人', language: 'zh', excludeTags: '', allowUserContact: false });
+            setTimeout(() => ac.abort(), 30);
+            let e = null; try { await p; } catch (x) { e = x; }
+            const n = (await store.getEntriesForWorld(wk)).length;
+            await store.wipeWorld(wk);
+            out.push(['取消后不重发、不落账', e instanceof generator.GenerationCancelled && calls === 1 && n === 0]);
+        }
+        const html = renderForumListHtml({ world: foldWorld([]), busy: true });
+        out.push(['生成中的按钮变成可点的「取消」', html.includes('data-action="cancel-gen"') && html.includes('data-app="forum"') && !/data-action="cancel-gen"[^>]*disabled/.test(html)]);
+        out.push(['没在生成时还是「刷新」', renderForumListHtml({ world: foldWorld([]), busy: false }).includes('data-action="forum-refresh"')]);
+        return out;
+    }
+
+    async function assertM18OwnerSelf() {
+        const out = [];
+        const O = 'テスト主人';
+        const hit = [O, `${O}|用户本人`, `${O}｜用户本人`, `${O}(本人)`, `${O}（自己）`, `me (${O})`, `${O} - 主人`];
+        const miss = [`${O}の母`, `${O}君`, `小${O}`, `${O}家`, '君岛', `${O}(同学)`, ''];
+        out.push(['主人自己的各种写法认得', hit.filter(n => !generator.isOwnerSelf(n, O)).join('、') === '']);
+        out.push(['名字里带主人名的别人不误伤', miss.filter(n => generator.isOwnerSelf(n, O)).join('、') === '']);
+
+        const reply = { worldTime: '2026-08-10 22:15', threads: [
+            { threadId: 'c_self', newContact: { contactId: 'c_self', name: `${O}｜用户本人` }, messages: [{ sender: 'c_self', text: '自言自语' }] },
+            { threadId: 'c_ok', newContact: { contactId: 'c_ok', name: '君岛' }, messages: [{ sender: 'u_self', text: '主人说的' }, { sender: 'c_ok', text: '对面说的' }, { sender: O, text: '主人又说' }] },
+            { threadId: 'g_a', newGroup: { groupId: 'g_a', name: '值班群', members: [{ id: 'u_owner9', name: O }, { id: 'c_ok', name: '君岛' }, { id: 'c_b', name: '母' }] },
+              messages: [{ sender: 'u_owner9', text: '群里主人说的' }, { sender: 'c_b', text: '群里别人说的' }] },
+            { threadId: 'ghost_thread', messages: [{ sender: 'x1', text: '丢' }, { sender: 'x2', text: '丢' }] },
+        ] };
+        const wk = `__m18_self_${Date.now()}`;
+        await store.setOwner(wk, O);
+        let prompt = '';
+        const mock = Object.create(ctx, { generateRaw: { value: async (o) => { prompt = o.prompt; return JSON.stringify(reply); } } });
+        const res = await generator.generateMore(mock, store, { worldKey: wk, floorWindow: 0, summaryThreshold: 40, profileId: null, customApi: { enabled: false }, owner: O, language: 'zh', excludeTags: '', allowUserContact: false });
+        const w = foldWorld(await store.getEntriesForWorld(wk));
+        const dm = w.threads.get('c_ok')?.messages || [];
+        out.push(['主人不进自己的通讯录,和自己的「聊天」不落账', !w.contacts.has('c_self') && !w.threads.get('c_self')?.messages?.length]);
+        out.push(['私聊:自编 id 与主人名的发言记在主人名下,对面的还是对面', dm.map(m => `${m.sender}:${m.text}`).join('|') === 'me:主人说的|c_ok:对面说的|me:主人又说']);
+        out.push(['群:主人那一行的 id 归成 me,TA 的发言跟着归', w.groups.get('g_a')?.members.map(m => m.id).join() === 'me,c_ok,c_b'
+            && (w.threads.get('g_a')?.messages || []).map(m => m.sender).join() === 'me,c_b']);
+        out.push(['对不上线程的消息数报出来(本意丢掉的不算)', res.dropped === 2 && res.added === 5]);
+        out.push(['材料里写明不替没有名字的 TA 起名', prompt.includes('也不要替 TA 起一个名字来登记')]);
+
+        // 续聊同样归位
+        const mock2 = Object.create(ctx, { generateRaw: { value: async () => JSON.stringify({ messages: [{ sender: 'user_self', text: '续聊里主人说的' }, { sender: 'c_ok', text: '续聊里对面说的' }] }) } });
+        await generator.continueThread(mock2, store, { worldKey: wk, threadId: 'c_ok', floorWindow: 0, summaryThreshold: 40, profileId: null, customApi: { enabled: false }, owner: O, language: 'zh', excludeTags: '', allowUserContact: false, count: 2 });
+        const dm2 = foldWorld(await store.getEntriesForWorld(wk)).threads.get('c_ok')?.messages || [];
+        out.push(['续聊:自编 id 同样归到主人', dm2.slice(-2).map(m => m.sender).join() === 'me,c_ok']);
+
+        // 通讯录登记
+        const mock3 = Object.create(ctx, { generateRaw: { value: async () => JSON.stringify({ contacts: [{ contactId: 'c_me2', name: `${O}(本人)` }, { contactId: 'c_new', name: '新人' }], groups: [], exhausted: false }) } });
+        await generator.generateContacts(mock3, store, { worldKey: wk, floorWindow: 0, profileId: null, customApi: { enabled: false }, owner: O, language: 'zh', excludeTags: '', allowUserContact: false });
+        const w3 = foldWorld(await store.getEntriesForWorld(wk));
+        out.push(['通讯录登记:主人自己不登记,别人照登', !w3.contacts.has('c_me2') && w3.contacts.has('c_new')]);
+        await store.wipeWorld(wk);
+        return out;
+    }
+
+    async function runM18Assertions() {
+        const out = document.getElementById('m18AssertResult');
+        out.textContent = '运行中…';
+        const sections = [
+            ['1. 中间单删:认出被删的那层,楼层号前移', await assertM18Rollback()],
+            ['2. 世界备份:导出、读回、整个换掉', await assertM18Backup()],
+            ['3. 报错:写库失败单独归类,请求失败带原因', await assertM18Errors()],
+            ['4. 取消生成', await assertM18Cancel()],
+            ['5. 主人身份归一', await assertM18OwnerSelf()],
+        ];
+        let allPass = true;
+        const lines = [];
+        for (const [title, checks] of sections) {
+            lines.push(`<b>${escapeHtml(title)}</b>`);
+            for (const [label, pass] of checks) {
+                if (!pass) allPass = false;
+                lines.push(`  <span class="${pass ? 'pass' : 'fail'}">${pass ? 'PASS' : 'FAIL'}</span> ${escapeHtml(label)}`);
+            }
+        }
+        out.innerHTML = lines.join('\n');
+        log(`M18 断言跑完:${allPass ? '全绿' : '有未过项,见断言面板'}`);
+    }
+
+    document.getElementById('runM18AssertBtn').addEventListener('click', () => {
+        runM18Assertions().catch(err => {
+            document.getElementById('m18AssertResult').textContent = `断言运行出错:${err?.message || err}`;
+            console.error('[M18 断言]', err);
         });
     });
 

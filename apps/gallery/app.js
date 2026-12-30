@@ -70,7 +70,7 @@ export function renderGalleryListHtml({ world, busy, seenAt = 0, galleryNow }) {
         <div class="or-header">
             <button class="or-back-btn" data-action="back">${ICON_BACK}</button>
             <span class="or-header-title">相册</span>
-            <button class="or-pill-btn small" data-action="gallery-refresh" ${busy ? 'disabled' : ''}>${busy ? genSpinnerHtml() : '刷新'}</button>
+            <button class="or-pill-btn small" data-action="${busy ? 'cancel-gen' : 'gallery-refresh'}" data-app="gallery"${busy ? ' title="取消这次生成"' : ''}>${busy ? `${genSpinnerHtml()}<span class="or-cancel-label">取消</span>` : '刷新'}</button>
         </div>
         ${body}`;
 }

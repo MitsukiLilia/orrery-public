@@ -899,6 +899,7 @@ function parseSseText(text) {
 async function callCustomApi(customApi, systemPrompt, userContent, responseLength) {
     const res = await fetch(buildChatEndpoint(customApi.baseUrl), {
         method: 'POST',
+        signal: customApi.signal || undefined,
         headers: {
             'Content-Type': 'application/json',
             ...(customApi.apiKey ? { Authorization: `Bearer ${customApi.apiKey}` } : {}),
@@ -964,7 +965,54 @@ export function profileState(ctx, profileId) {
 
 export const PROFILE_EXCLUDED_MESSAGE = '这份连接配置排除了「自定义连接」,没法单独用它发请求。请换一份配置,或在连接配置里把自定义连接勾回去';
 
-export async function callLLM(ctx, systemPrompt, userContent, { profileId, customApi, responseLength } = {}) {
+/** 用户点了取消。界面认这个类型,不当成出错。 */
+export class GenerationCancelled extends Error {
+    constructor() { super('已取消'); this.name = 'OrreryGenerationCancelled'; }
+}
+
+// 取消信号搭在 customApi 这个对象上传进来(shell.js 的 runGeneration 每次生成现挂一个):二十来个
+// 生成入口都把 customApi 原样往下传,搭它的车不用逐个改签名。不启用独立 API 时也照样读它。
+// 独立 API 和连接配置两条路能真的把请求掐断;跟随酒馆当前连接的裸调用掐不了(酒馆只给了「停止一切
+// 生成」这一个口子,会连正文一起停),只能不再等它——请求照样跑完,回来的结果丢掉。
+function waitOrCancel(promise, signal) {
+    if (!signal) return promise;
+    promise.catch(() => {}); // 取消之后它迟早还会落地,别变成没人接的 rejection
+    return Promise.race([promise, new Promise((_, reject) => {
+        if (signal.aborted) reject(new GenerationCancelled());
+        else signal.addEventListener('abort', () => reject(new GenerationCancelled()), { once: true });
+    })]);
+}
+
+// 请求失败的原话整理成看得懂的一句(待修清单第 4、15 条)。
+// ①走连接配置失败时,酒馆把一切原因包成一句「API request failed」,真正的原因在 cause 里,带出来;
+// ②酒馆线路上的超时:长内容(论坛、网页)等整份写完才回,容易被掐,提示改配独立 API(那条路是流式)。
+const TIMEOUT_RE = /time(?:d)?[ -]?out|超时|\b(?:408|504|524)\b|ETIMEDOUT|ECONNRESET|socket hang up/i;
+export function explainRequestError(err, { viaCustomApi = false } = {}) {
+    let msg = String(err?.message || '').trim();
+    if (/^API request failed/.test(msg)) {
+        const why = String(err?.cause?.message || '').trim() || msg.replace(/^API request failed:?\s*/, '').trim();
+        msg = why ? `请求失败:${why}` : '请求失败,酒馆没有给出原因(详细原因在酒馆后台的日志里)';
+    }
+    if (!viaCustomApi && TIMEOUT_RE.test(`${msg} ${err?.cause?.message || ''}`)) {
+        msg += '。论坛、网页这类长内容走酒馆线路容易超时,可以在设置里配「独立 API」';
+    }
+    if (msg === String(err?.message || '')) return err;
+    return new Error(msg || '请求失败', { cause: err });
+}
+
+export async function callLLM(ctx, systemPrompt, userContent, opts = {}) {
+    const signal = opts.customApi?.signal || null;
+    if (signal?.aborted) throw new GenerationCancelled();
+    const viaCustomApi = !!(opts.customApi?.enabled && opts.customApi.baseUrl && opts.customApi.model);
+    try {
+        return await waitOrCancel(sendToModel(ctx, systemPrompt, userContent, opts), signal);
+    } catch (err) {
+        if (signal?.aborted || err instanceof GenerationCancelled) throw new GenerationCancelled();
+        throw explainRequestError(err, { viaCustomApi });
+    }
+}
+
+async function sendToModel(ctx, systemPrompt, userContent, { profileId, customApi, responseLength } = {}) {
     if (customApi?.enabled && customApi.baseUrl && customApi.model) {
         return await callCustomApi(customApi, systemPrompt, userContent, responseLength);
     }
@@ -973,7 +1021,8 @@ export async function callLLM(ctx, systemPrompt, userContent, { profileId, custo
     if (state === 'ok' && ctx.ConnectionManagerRequestService) {
         const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }];
         const constructed = ctx.ConnectionManagerRequestService.constructPrompt(messages, profileId);
-        const result = await ctx.ConnectionManagerRequestService.sendRequest(profileId, constructed, responseLength || RESPONSE_BUDGET);
+        const result = await ctx.ConnectionManagerRequestService.sendRequest(profileId, constructed, responseLength || RESPONSE_BUDGET,
+            customApi?.signal ? { signal: customApi.signal } : undefined);
         return result?.content ?? '';
     }
     const ev = ctx.eventTypes?.CHAT_COMPLETION_PROMPT_READY ?? ctx.event_types?.CHAT_COMPLETION_PROMPT_READY;
@@ -998,6 +1047,7 @@ async function generateJsonWithRetry(ctx, systemPrompt, userContent, settings) {
         try {
             raw = await callLLM(ctx, systemPrompt, userContent, settings);
         } catch (err) {
+            if (err instanceof GenerationCancelled) throw err; // 用户取消的,不重试
             console.error('[Orrery] LLM 调用失败', err);
             lastErr = err;
             continue;
@@ -1222,6 +1272,56 @@ export function isUserSide(name, ctx, owner) {
     return n === u || n.includes(u) || u.includes(n);
 }
 
+/**
+ * 这个名字是不是手机主人自己。模型有时把主人登记进主人自己的通讯录(「某某|用户本人」那一类):
+ * 名字就是主人名;或主人名前后隔着标点、括号、空格带了一句「本人」「自己」「主人」之类的注。
+ * 必须有分隔:名字里只是包含主人名的另一个人(同姓的家人、带敬称的写法)不算。
+ */
+export function isOwnerSelf(name, owner) {
+    const norm = v => String(v ?? '').normalize('NFKC').trim().toLowerCase();
+    const n = norm(name), o = norm(owner);
+    if (!n || !o) return false;
+    if (n === o) return true;
+    const at = n.indexOf(o);
+    if (at < 0) return false;
+    const pre = n.slice(0, at), post = n.slice(at + o.length);
+    const isWord = c => !!c && /[\p{L}\p{N}]/u.test(c);
+    if (isWord(pre[pre.length - 1]) || isWord(post[0])) return false; // 紧挨着主人名的是字,不是分隔
+    const bare = v => v.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    const [a, b] = [bare(pre), bare(post)];
+    if (a && b) return false; // 两头都有话,是别的名字
+    const note = a || b;
+    return !note || isUserReference(note) || /^(?:主人|机主|機主|本机|本機|持ち主|owner|self)$/.test(note);
+}
+
+// 模型不写 me、自己编一个 id 来指主人时的常见写法(u_self、owner、user_self…)。
+const SELF_ID_RE = /^(?:u(?:ser)?[_-])?(?:self|myself|owner)$|(?:^|[_-])(?:self|owner)(?:[_-]|$)/i;
+
+/**
+ * 把指着主人的 sender 归成 me。不归的话,私聊里非 me 的一律算对面那位——主人说的话会记到对方头上。
+ * 认法:本批里被认出是主人的 id(selfIds);或者不在册、又长得像「自己」的 id / 就是主人的名字。
+ * 在册的联系人和群成员按册上的身份走,不动。
+ */
+function normalizeSelfSenders(messages, { threadId, world, selfIds, owner }) {
+    const members = world.groups.get(threadId)?.members || [];
+    return (Array.isArray(messages) ? messages : []).map(m => {
+        if (!m || m.sender == null || m.sender === 'me') return m;
+        const id = String(m.sender);
+        if (selfIds?.has(id)) return { ...m, sender: 'me' };
+        if (id === threadId || world.contacts.has(id) || members.some(x => x.id === id)) return m;
+        return (SELF_ID_RE.test(id) || isOwnerSelf(id, owner)) ? { ...m, sender: 'me' } : m;
+    });
+}
+
+/** 群成员表里把主人自己那一行的 id 归成 me(模型写成别的 id 时);顺手记下那个 id,TA 的发言也跟着归。 */
+function normalizeSelfMembers(members, owner, selfIds) {
+    return (Array.isArray(members) ? members : []).map(m => {
+        if (!m?.id || !m?.name || String(m.id) === 'me' || !isOwnerSelf(m.name, owner)) return m;
+        selfIds?.add(String(m.id));
+        return { ...m, id: 'me' };
+    });
+}
+
 /** 群成员条目是不是叙事另一方。id 为 me 的是主人自己,写成「我」「自分」不算。 */
 function isUserMember(m, ctx, owner) {
     if (String(m.id) === 'me' && isUserReference(m.name)) return false;
@@ -1242,7 +1342,7 @@ function isUserSender(sender, { threadId, world, blockedIds, ctx, owner }) {
 }
 
 // 开关关着时追加在点名警示后面:提示词原来只点了名字,模型就改用「你」登记、在群里替 TA 说话。
-const NO_USER_NOTE = '这部手机目前不收 TA:不登记为联系人,不列为群成员,也不替 TA 发消息。换个写法同样不行:用「你」「我」「用户」「あなた」「user」这类称呼代替名字,或只写 TA 的职务、身份,都算。\n\n';
+const NO_USER_NOTE = '这部手机目前不收 TA:不登记为联系人,不列为群成员,也不替 TA 发消息。换个写法同样不行:用「你」「我」「用户」「あなた」「user」这类称呼代替名字,或只写 TA 的职务、身份,都算。TA 在设定里没有名字时,也不要替 TA 起一个名字来登记。\n\n';
 
 // ── 楼层序列:与酒馆同源的 depth。──
 // 酒馆算 depth 用的是 coreChat(script.js:4332:先滤掉 is_system 楼层),而 orrery 此前直接拿
@@ -1910,12 +2010,19 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
     // 排出来的世界时刻会早于第一块刚写进去的消息,同线程内出现时间倒挂。
     const batchTail = new Map();
     const blockedIds = new Set(); // 本批里被拦下的联系人/群成员 id:TA 们在群里的发言也一起拦
+    const selfIds = new Set(); // 本批里其实指着主人自己的 id(主人被登记成联系人、或在群成员表里用了别的 id)
+    let droppedCount = 0; // 认不出线程而丢掉的消息数,报给界面
 
     for (const t of parsed.threads) {
         if (!t || !t.threadId) continue;
         let threadId = String(t.threadId);
+        if (t.newGroup) t.newGroup.members = normalizeSelfMembers(t.newGroup.members, charName, selfIds);
 
-        if (t.newContact?.name && !allowUserContact && isUserSide(t.newContact.name, ctx, charName)) {
+        if (t.newContact?.name && isOwnerSelf(t.newContact.name, charName)) {
+            // 主人不进自己的通讯录
+            console.warn('[Orrery] 已拦下主人自己被登记成联系人:', t.newContact.name);
+            if (t.newContact.contactId) selfIds.add(String(t.newContact.contactId));
+        } else if (t.newContact?.name && !allowUserContact && isUserSide(t.newContact.name, ctx, charName)) {
             console.warn('[Orrery] 已拦下叙事另一方越界进通讯录:', t.newContact.name);
             const id = String(t.newContact.contactId || '');
             if (id && !world.contacts.has(id)) blockedIds.add(id);
@@ -1974,8 +2081,10 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
         const isGroup = world.groups.has(threadId);
         if ((!isGroup && !world.contacts.has(threadId)) || !Array.isArray(t.messages)) {
             // 静默丢弃是最难自查的失败:后端明明返回了消息,前端一片空白且无任何报错。
-            if (Array.isArray(t.messages) && t.messages.length) {
+            // 主人和自己的「聊天」、被拦下的叙事另一方的私聊,丢掉是本意,不算进报给界面的数里。
+            if (Array.isArray(t.messages) && t.messages.length && !selfIds.has(threadId) && !blockedIds.has(threadId)) {
                 console.warn('[Orrery] 线程', threadId, '认不出对应的联系人/群组,', t.messages.length, '条消息被丢弃');
+                droppedCount += t.messages.length;
             }
             continue;
         }
@@ -1984,7 +2093,7 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
             console.warn('[Orrery] 已拦下叙事另一方的私聊:', threadId);
             continue;
         }
-        const own = t.messages.filter(m => m && m.text
+        const own = normalizeSelfSenders(t.messages, { threadId, world, selfIds, owner: charName }).filter(m => m && m.text
             && (allowUserContact || !isUserSender(m.sender, { threadId, world, blockedIds, ctx, owner: charName })));
         const normSender = s => (s === 'me' ? 'me' : (isGroup ? String(s) : threadId));
         const valid = dropStoryDuplicates(own, world.threads.get(threadId)?.messages, normSender);
@@ -2010,7 +2119,7 @@ async function runMainGeneration(ctx, store, { worldKey, floorWindow, profileId,
     }
 
     await store.setWatermark(worldKey, 'messenger', batchFloor);
-    return { ok: true, changed: true, added: addedCount, touchedThreads: [...touchedThreads] };
+    return { ok: true, changed: true, added: addedCount, dropped: droppedCount, touchedThreads: [...touchedThreads] };
 }
 
 // ── M14:通讯录先行登记——认主那一刻就按【人物设定参考】把主人已认识的人与群登记进手机
@@ -2052,6 +2161,10 @@ async function runContactsGeneration(ctx, store, { worldKey, floorWindow, profil
         if (!c?.contactId || !c?.name) continue;
         const contactId = String(c.contactId);
         if (world.contacts.has(contactId)) continue; // 已登记过,绝不重复登记
+        if (isOwnerSelf(c.name, charName)) {
+            console.warn('[Orrery] 已拦下主人自己被登记成联系人:', c.name);
+            continue;
+        }
         if (!allowUserContact && isUserSide(c.name, ctx, charName)) {
             console.warn('[Orrery] 已拦下叙事另一方越界进通讯录:', c.name);
             continue;
@@ -2070,7 +2183,7 @@ async function runContactsGeneration(ctx, store, { worldKey, floorWindow, profil
         const groupId = String(g.groupId);
         // 同一批里模型把同一个人列两遍(同 id)时只收第一遍——下面的去重只对着已入账的成员,管不到批内重复。
         const seenIds = new Set();
-        const members = (Array.isArray(g.members) ? g.members : [])
+        const members = normalizeSelfMembers(g.members, charName)
             .filter(m => m?.id && m?.name)
             .filter(m => allowUserContact || !isUserMember(m, ctx, charName))
             .map(m => ({ id: String(m.id), name: String(m.name) }))
@@ -2170,7 +2283,7 @@ async function runThreadContinue(ctx, store, { worldKey, threadId, floorWindow, 
     const anchor = Math.max(thread.lastMessage?.displayTs ?? 0, world.worldClock ?? 0) || Date.now();
     const normSender = s => (s === 'me' ? 'me' : (isGroup ? String(s) : threadId));
     // 只管群聊:私聊的对面是用户自己点开的那个人,非 me 一律归 TA
-    const own = parsed.messages.filter(m => m && m.text
+    const own = normalizeSelfSenders(parsed.messages, { threadId, world, owner: charName }).filter(m => m && m.text
         && (allowUserContact || !isGroup || !isUserSender(m.sender, { threadId, world, ctx, owner: charName })));
     const valid = dropStoryDuplicates(own, thread.messages, normSender);
     const times = layoutChatTimes(valid, anchor, thread.lastMessage?.displayTs, isGroup ? GROUP_WINDOW_MIN : DM_WINDOW_MIN);

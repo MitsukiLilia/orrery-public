@@ -55,15 +55,37 @@ function nextTs() {
     return lastTs;
 }
 
+/**
+ * 写库失败。单独一类,界面才分得清「模型没写出来」和「写出来了但没存进去」——
+ * 后一种去换模型、重试都是白花调用(待修清单第 2 条)。
+ */
+export class StoreWriteError extends Error {
+    constructor(cause) {
+        super(describeWriteFailure(cause), { cause });
+        this.name = 'OrreryStoreWriteError';
+    }
+}
+
+function describeWriteFailure(err) {
+    const name = String(err?.name || '');
+    if (name === 'QuotaExceededError') return '浏览器留给酒馆这个网址的存储空间满了';
+    if (name === 'InvalidStateError' || name === 'UnknownError') return '浏览器的本地数据库暂时写不进去(无痕窗口、存储被清理或磁盘已满时会这样)';
+    return String(err?.message || name || '浏览器没有给出原因');
+}
+
 async function withStore(storeName, mode, fn) {
     const db = await openDB();
+    const wrap = err => ((mode === 'readwrite' && !(err instanceof StoreWriteError)) ? new StoreWriteError(err) : err);
     return new Promise((resolve, reject) => {
-        const tx = db.transaction(storeName, mode);
-        const store = tx.objectStore(storeName);
-        const result = fn(store);
-        tx.oncomplete = () => resolve(result);
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error);
+        let tx;
+        try {
+            tx = db.transaction(storeName, mode);
+            const store = tx.objectStore(storeName);
+            const result = fn(store);
+            tx.oncomplete = () => resolve(result);
+        } catch (err) { reject(wrap(err)); return; } // 同步抛出的(条目克隆不了、库已关闭)也归进同一类
+        tx.onerror = () => reject(wrap(tx.error));
+        tx.onabort = () => reject(wrap(tx.error));
     });
 }
 
@@ -508,6 +530,79 @@ export async function deleteForumThreadsOnly(worldKey) {
         }
     }
     if (touched) await writeMeta(meta);
+}
+
+/**
+ * 正文中间单删了第 k 层(rollback.js 靠楼层指纹认出来的):它后面的楼层整体前移一位,账本跟着移——
+ * sourceFloor >= k 的条目各减一(记在 k 上的那一批归到 k-1:那批写的是到 k 为止的进展,k 没了,
+ * 剩下的进展止于 k-1),各 app 水位同理。不删任何内容:中间删一层多半是清掉一条多余的消息,
+ * 不该连带抹掉手机里早就看过的东西。第 0 楼的条目(通讯录登记那一挂)不动。
+ * @returns {Promise<number>} 挪动了多少条
+ */
+export async function shiftFloorsAfter(worldKey, k) {
+    if (!worldKey || !Number.isInteger(k) || k < 0) return 0;
+    rollbackEpoch++; // 在飞的生成拿的是删之前的楼层号,整批作废
+    const db = await openDB();
+    let moved = 0;
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_LEDGER, 'readwrite');
+        const idx = tx.objectStore(STORE_LEDGER).index('worldKey');
+        const req = idx.openCursor(IDBKeyRange.only(worldKey));
+        req.onsuccess = () => {
+            const cursor = req.result;
+            if (!cursor) return;
+            const v = cursor.value;
+            if (Number.isFinite(v.sourceFloor) && v.sourceFloor >= k && v.sourceFloor > 0) {
+                cursor.update({ ...v, sourceFloor: v.sourceFloor - 1 });
+                moved++;
+            }
+            cursor.continue();
+        };
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(new StoreWriteError(tx.error));
+        tx.onabort = () => reject(new StoreWriteError(tx.error));
+    });
+    const meta = await readMeta(worldKey);
+    const wm = normalizeWatermarks(meta);
+    for (const app of Object.keys(wm)) if (wm[app] >= k) wm[app] -= 1;
+    delete meta.lastProcessedFloor; delete meta.pendingFloors;
+    meta.watermarks = wm;
+    await writeMeta(meta);
+    return moved;
+}
+
+/** 备份用:这个世界的全部条目(去掉物理主键)和 meta(去掉 worldKey——导入时换成目标聊天的)。 */
+export async function dumpWorld(worldKey) {
+    if (!worldKey) return null;
+    const entries = (await getEntriesForWorld(worldKey)).map(({ _key, worldKey: _w, ...e }) => e);
+    const { worldKey: _k, ...meta } = await readMeta(worldKey);
+    return { meta, entries };
+}
+
+/**
+ * 用一份备份整个换掉这个世界:旧条目删光、新条目写入、meta 覆盖,全在一个事务里——
+ * 半途失败就什么都没变,不会留下「旧的删了、新的没进来」的空手机。
+ */
+export async function replaceWorld(worldKey, { meta, entries }) {
+    if (!worldKey) return;
+    rollbackEpoch++; // 在飞的生成是照旧世界写的,整批作废
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction([STORE_LEDGER, STORE_META], 'readwrite');
+        const ledger = tx.objectStore(STORE_LEDGER);
+        const req = ledger.index('worldKey').openCursor(IDBKeyRange.only(worldKey));
+        req.onsuccess = () => {
+            const cursor = req.result;
+            if (cursor) { cursor.delete(); cursor.continue(); return; }
+            for (const e of entries) ledger.add({ ...e, worldKey });
+            tx.objectStore(STORE_META).put({ ...meta, worldKey });
+        };
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(new StoreWriteError(tx.error));
+        tx.onabort = () => reject(new StoreWriteError(tx.error));
+    });
+    // 入账序号不许落在导入条目之前(备份来自时钟更快的设备时会这样),否则新消息会排到旧消息前面
+    for (const e of entries) if (Number.isFinite(e.ts) && e.ts > lastTs) lastTs = e.ts;
 }
 
 /** 抹掉这部手机:账本条目 + meta(含主人设定/水位)全删,世界回到未激活状态。 */

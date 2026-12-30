@@ -79,7 +79,7 @@ export function renderBrowserHtml({ world, busy, tab = 'search', seenAt = 0, bro
         <div class="or-header">
             <button class="or-back-btn" data-action="back">${ICON_BACK}</button>
             <span class="or-header-title">浏览器</span>
-            <button class="or-pill-btn small" data-action="browser-refresh" ${busy ? 'disabled' : ''}>${busy ? genSpinnerHtml() : '刷新'}</button>
+            <button class="or-pill-btn small" data-action="${busy ? 'cancel-gen' : 'browser-refresh'}" data-app="browser"${busy ? ' title="取消这次生成"' : ''}>${busy ? `${genSpinnerHtml()}<span class="or-cancel-label">取消</span>` : '刷新'}</button>
         </div>
         <div class="or-browser-brand"><div class="or-browser-omnibox">
             <span class="or-omnibox-lock">${ICON_LOCK}</span>

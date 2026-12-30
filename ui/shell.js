@@ -17,6 +17,7 @@ import {
     generateMoreAlmanac, generateAlmanacPage,
 } from '../core/generator.js';
 import { manualRevert } from '../core/rollback.js';
+import { buildBackup, parseBackup } from '../core/backup.js';
 import { escapeHtml } from '../core/escape.js';
 import { formatClock, formatClockDate } from '../core/worldtime.js';
 import {
@@ -207,6 +208,7 @@ function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoS
             <div class="or-row-note">默认完全跟随酒馆:预设的正则(进提示词那档)与思维链设置删什么,这里就删什么。若你的预设还会输出草稿/摘要/后记等区块且没写对应正则,把标签名填在下面,整块连内容一起剔除。</div>
             <div class="or-field"><label>额外剔除的标签(逗号分隔,留空=跟随酒馆)</label><input type="text" data-field-text="excludeTags" value="${escapeHtml(s.excludeTags || '')}" placeholder="draft, abstract, afterword" spellcheck="false"></div>
             <div class="or-section-title">独立 API(启用后优先于上面的生成模型;配置存在酒馆本地)</div>
+            <div class="or-row-note">API Key 和其他设置一起存在酒馆的设置文件(settings.json)里。把自己的设置文件导出、分享给别人之前,记得先把这里的 Key 清掉。</div>
             <div class="or-row">
                 <span class="or-row-label">启用独立 API</span>
                 <button class="or-switch ${s.customApi.enabled ? 'on' : ''}" data-action="toggle-capi"></button>
@@ -238,6 +240,16 @@ function renderSettingsHtml(s, profileLabel, owner, busy, forumScene = '', autoS
                 <button class="or-row-main or-danger" data-action="forum-restart"><span class="or-row-label">论坛重来</span></button>
                 <div class="or-row-note">清空论坛的帖子、回复与草稿;没填场景的话,下次「刷新」会重新从故事里找一遍这是哪个圈子的论坛。不可恢复。</div>
             </div>
+            <div class="or-section-title">备份</div>
+            <div class="or-row-note">这部手机里的内容只存在当前浏览器里,不跟酒馆的聊天文件走:清浏览器数据、换浏览器、换设备都会丢。导出成一个文件就能留底,也能在另一台设备的同一个聊天里导入。</div>
+            <div class="or-row with-note">
+                <button class="or-row-main" data-action="export-world"><span class="or-row-label">导出这部手机</span></button>
+                <div class="or-row-note">当前聊天的这部手机(主人、联系人、各 app 的全部内容)存成一个 JSON 文件。</div>
+            </div>
+            <div class="or-row with-note">
+                <button class="or-row-main or-danger" data-action="import-world"><span class="or-row-label">导入备份</span></button>
+                <div class="or-row-note">选一份导出的文件,整个换掉当前聊天里这部手机的内容。请在导出时的那个聊天里导入,楼层才对得上。</div>
+            </div>
             <button class="or-row or-danger" data-action="wipe-phone"><span class="or-row-label">抹掉这部手机</span></button>
         </div>`;
 }
@@ -268,6 +280,8 @@ export function createShell(ctx, onExternalChange, onAutoRetry) {
     // 六个 app 的账、水位、prompt 本来就各走各的,锁也该各管各的
     // (M2 补 sns、M3 补 browser、M4 补 gallery/memo,照 forum 的接法)。
     const busy = { messenger: false, forum: false, sns: false, browser: false, gallery: false, memo: false, shop: false, almanac: false };
+    // 每个 app 在飞的那次生成各有一个取消开关(转圈的按钮点一下就取消,见 doCancelGeneration)。
+    const aborters = {};
     // M10 导出:与上面的 LLM 生成锁完全独立(需求:导出与生成互不相扰)——
     // 各把各管各,导出中不锁生成,生成中也不挡导出。exporter.js 内部另有自己的「一次只跑一张图」
     // 闸(跨这几把之上的全局闸),这里只管"哪个按钮该转 spinner"这层 UI 状态。
@@ -375,7 +389,8 @@ export function createShell(ctx, onExternalChange, onAutoRetry) {
         toastEl.textContent = msg;
         toastEl.classList.add('show');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+        // 短句 1.8 秒;带原因的长句(请求失败、没能保存)按字数多留一会儿,不然读不完
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), Math.min(7000, Math.max(1800, String(msg).length * 110)));
     }
 
     function applyTheme() {
@@ -714,9 +729,18 @@ export function createShell(ctx, onExternalChange, onAutoRetry) {
             const owner = await store.getOwner(worldKey);
             if (!owner) { console.info('[Orrery] 生成跳过:这部手机还没设定主人'); showToast('先设定手机主人'); return { skipped: 'no_owner' }; }
             await render();
-            const result = await run({ worldKey, owner, s: settings() });
+            // 取消信号搭在 customApi 上往下传(generator.js 的 callLLM 读它):各入口都把 s.customApi 原样交给生成器。
+            const aborter = new AbortController();
+            aborters[app] = aborter;
+            const base = settings();
+            const result = await run({ worldKey, owner, s: { ...base, customApi: { ...base.customApi, signal: aborter.signal } } });
             if (!result) return { skipped: null };
-            if (!result.ok) showToast(FAIL_TEXT[result.error] || '观测中断了,请再试一次');
+            // 对不上联系人而没收下的消息:原先只在控制台有一行警告,界面上看着就是「少了几条」
+            const tail = result.ok && result.dropped ? `;另有 ${result.dropped} 条消息对不上联系人,没有收下` : '';
+            if (tail && result.changed !== false && !result.toast) {
+                showToast(result.added ? `小世界起了 ${result.added} 圈涟漪${tail}` : `这次有 ${result.dropped} 条消息对不上联系人,没有收下`);
+            }
+            else if (!result.ok) showToast(FAIL_TEXT[result.error] || '观测中断了,请再试一次');
             // M14:通讯录登记(doGenerateContacts)自己组好文案挂在 result.toast 上——它不是「刷新」,
             // 不走下面几条为「新动静/没动静」设计的通用文案,只有带 toast 的结果才走这条。
             else if (result.toast) showToast(result.toast);
@@ -732,10 +756,17 @@ export function createShell(ctx, onExternalChange, onAutoRetry) {
             else showToast(`小世界起了 ${result.added} 圈涟漪`);
             return { skipped: null, result };
         } catch (err) {
+            if (err instanceof generator.GenerationCancelled) {
+                showToast('已取消这次生成');
+                return { skipped: 'cancelled' };
+            }
             console.error('[Orrery] 生成出错', err);
-            showToast(`生成出错:${err?.message || '未知错误'}`);
+            // 写库失败单独说:模型其实写好了,换模型、重试都没用,要处理的是存储
+            if (err instanceof store.StoreWriteError) showToast(`内容生成了,但没能保存:${err.message}`);
+            else showToast(`生成出错:${err?.message || '未知错误'}`);
             return { skipped: 'error' };
         } finally {
+            delete aborters[app];
             busy[app] = false;
             await render();
             // 降级警告排在结果提示之后播,别把「起了 N 圈涟漪」/「生成失败」直接顶掉
@@ -1542,11 +1573,78 @@ export function createShell(ctx, onExternalChange, onAutoRetry) {
         render();
     }
 
+    // 取消在飞的生成。独立 API 和连接配置的请求会被真的掐断;跟随酒馆当前连接时只是不再等它
+    // (请求仍会跑完,回来的结果丢掉——见 generator.js 的 waitOrCancel)。
+    function doCancelGeneration(app) {
+        aborters[app]?.abort();
+    }
+
+    // ── 世界备份(待修清单第 1 条):账本只在浏览器本地,这里是唯一的出口。──
+    async function doExportWorld() {
+        const worldKey = currentWorldKey();
+        if (!worldKey) return;
+        const dump = await store.dumpWorld(worldKey);
+        if (!dump || (!dump.entries.length && !dump.meta.owner)) { showToast('这部手机还是空的,没有可导出的内容'); return; }
+        const pluginVersion = await fetch(new URL('../manifest.json', import.meta.url)).then(r => r.json()).then(m => String(m?.version || '')).catch(() => '');
+        const backup = buildBackup(dump, { pluginVersion, chatLength: ctx.chat?.length ?? null });
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+        const safeOwner = String(dump.meta.owner || 'world').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 24);
+        const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `orrery-${safeOwner}-${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        showToast(`已导出 ${dump.entries.length} 条记录`);
+    }
+
+    function doImportWorld() {
+        const worldKey = currentWorldKey();
+        if (!worldKey) return;
+        if (Object.values(busy).some(Boolean)) { showToast('有内容正在生成,等它结束再导入'); return; }
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json,application/json';
+        input.style.display = 'none';
+        document.body.appendChild(input); // 有的手机浏览器不认没挂进页面的文件框
+        input.addEventListener('cancel', () => input.remove());
+        input.addEventListener('change', async () => {
+            const file = input.files?.[0];
+            input.remove();
+            if (!file) return;
+            try {
+                const backup = parseBackup(await file.text());
+                if (currentWorldKey() !== worldKey) { showToast('聊天已经换了,请重新导入'); return; }
+                const current = await store.dumpWorld(worldKey);
+                const lines = [`备份里是「${escapeHtml(backup.owner || '未设定主人')}」的手机,共 ${backup.entries.length} 条记录${backup.exportedAt ? `,导出于 ${escapeHtml(backup.exportedAt.slice(0, 10))}` : ''}。`];
+                const chatLen = ctx.chat?.length ?? 0;
+                if (backup.maxFloor >= chatLen) lines.push(`这份备份记到了正文第 ${backup.maxFloor + 1} 楼,而当前聊天只有 ${chatLen} 楼——它多半来自另一个聊天,或正文之后删过。`);
+                if (current.entries.length || current.meta.owner) lines.push(`导入会整个换掉当前聊天里这部手机现有的内容(${current.entries.length} 条记录),不可恢复。`);
+                lines.push('确定导入吗?');
+                const confirmed = await ctx.callGenericPopup(lines.join('<br>'), ctx.POPUP_TYPE.CONFIRM);
+                if (confirmed !== ctx.POPUP_RESULT.AFFIRMATIVE) return;
+                await store.replaceWorld(worldKey, backup);
+                navStack = [{ type: 'grid' }];
+                await render();
+                onExternalChange?.();
+                showToast(`已导入 ${backup.entries.length} 条记录`);
+            } catch (err) {
+                console.error('[Orrery] 导入失败', err);
+                showToast(`导入失败:${err?.message || '未知错误'}`);
+            }
+        });
+        input.click();
+    }
+
     async function doConfirmSetup() {
         const input = root?.querySelector('input[data-setup-name]');
         const name = (input?.value || '').trim();
         if (!name) { showToast('名字不能为空'); return; }
-        const confirmed = await ctx.callGenericPopup(`这部手机将永远属于「${name}」,之后无法更改。确定吗?`, ctx.POPUP_TYPE.CONFIRM);
+        const confirmed = await ctx.callGenericPopup(`这部手机将永远属于「${escapeHtml(name)}」,之后无法更改。确定吗?`, ctx.POPUP_TYPE.CONFIRM);
         if (confirmed !== ctx.POPUP_RESULT.AFFIRMATIVE) return;
         const worldKey = currentWorldKey();
         if (!worldKey) return;
@@ -1569,7 +1667,7 @@ export function createShell(ctx, onExternalChange, onAutoRetry) {
         const thread = world.threads.get(threadId);
         if (!thread) return;
         // 名字是模型产物,而 callGenericPopup 对字符串 content 的渲染方式在 ST 侧不受我们控制——
-        // 全仓其余 innerHTML 拼装点都过 escapeHtml,这里是唯一例外,一并转义补齐(2026-08-31 整体review)。
+        // 全仓其余 innerHTML 拼装点都过 escapeHtml,弹窗这几处(这里、认主确认、导入确认)也一并转义。
         const label = thread.kind === 'group'
             ? `群聊「${escapeHtml(thread.group?.name || '?')}」`
             : `联系人「${escapeHtml(world.contacts.get(threadId)?.name || '?')}」`;
@@ -1733,6 +1831,9 @@ export function createShell(ctx, onExternalChange, onAutoRetry) {
             case 'capi-fetch-models': doFetchCapiModels(); break;
             case 'capi-pick-model': doPickCapiModel(el.dataset.model); break;
             case 'wipe-phone': doWipePhone(); break;
+            case 'cancel-gen': doCancelGeneration(el.dataset.app); break;
+            case 'export-world': doExportWorld(); break;
+            case 'import-world': doImportWorld(); break;
             case 'open-profile-picker': navPush({ type: 'settings-profile-picker' }); break;
             case 'pick-profile': doPickProfile(el.dataset.profileId); break;
         }

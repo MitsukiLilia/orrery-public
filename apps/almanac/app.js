@@ -91,7 +91,7 @@ export function renderAlmanacHomeHtml({ world, busy, seenAt = 0 }) {
         <div class="or-header">
             <button class="or-back-btn" data-action="back">${ICON_BACK}</button>
             <span class="or-header-title">门户</span>
-            <button class="or-pill-btn small" data-action="almanac-refresh" ${busy ? 'disabled' : ''}>${busy ? genSpinnerHtml() : '刷新'}</button>
+            <button class="or-pill-btn small" data-action="${busy ? 'cancel-gen' : 'almanac-refresh'}" data-app="almanac"${busy ? ' title="取消这次生成"' : ''}>${busy ? `${genSpinnerHtml()}<span class="or-cancel-label">取消</span>` : '刷新'}</button>
         </div>
         <div class="or-alm-brand">
             <span class="or-alm-brand-icon">${ICON_APP_ALMANAC}</span>

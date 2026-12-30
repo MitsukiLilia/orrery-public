@@ -78,7 +78,7 @@ export function renderForumListHtml({ world, busy, page = 1, seen = {}, justUpda
             <button class="or-back-btn" data-action="back">${ICON_BACK}</button>
             <span class="or-header-title">${escapeHtml(headerTitle)}</span>
             ${batch}
-            <button class="or-pill-btn small" data-action="forum-refresh" ${busy ? 'disabled' : ''}>${busy ? genSpinnerHtml() : '刷新'}</button>
+            <button class="or-pill-btn small" data-action="${busy ? 'cancel-gen' : 'forum-refresh'}" data-app="forum"${busy ? ' title="取消这次生成"' : ''}>${busy ? `${genSpinnerHtml()}<span class="or-cancel-label">取消</span>` : '刷新'}</button>
         </div>
         ${body}
         ${pager}`;
@@ -182,6 +182,6 @@ export function renderForumThreadHtml({
                 <span class="or-batch-value">${replyBatch}</span>
                 <button data-action="stepper" data-field="forumReplyBatch" data-delta="1" ${busy ? 'disabled' : ''}>${ICON_PLUS}</button>
             </div>
-            <button class="or-pill-btn" data-action="forum-generate-more" ${busy ? 'disabled' : ''}>${busy ? genSpinnerHtml() : '生成回复'}</button>
+            <button class="or-pill-btn" data-action="${busy ? 'cancel-gen' : 'forum-generate-more'}" data-app="forum"${busy ? ' title="取消这次生成"' : ''}>${busy ? `${genSpinnerHtml()}<span class="or-cancel-label">取消</span>` : '生成回复'}</button>
         </div>`}`;
 }

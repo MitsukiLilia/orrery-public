@@ -79,7 +79,7 @@ export function renderThreadListHtml({ world, busy, seen = {}, justUpdated = nul
         <div class="or-header">
             <button class="or-back-btn" data-action="back">${ICON_BACK}</button>
             <span class="or-header-title">消息</span>
-            <button class="or-pill-btn small" data-action="refresh" ${busy ? 'disabled' : ''}>${busy ? genSpinnerHtml() : '刷新'}</button>
+            <button class="or-pill-btn small" data-action="${busy ? 'cancel-gen' : 'refresh'}" data-app="messenger"${busy ? ' title="取消这次生成"' : ''}>${busy ? `${genSpinnerHtml()}<span class="or-cancel-label">取消</span>` : '刷新'}</button>
         </div>
         ${body}`;
 }
@@ -187,6 +187,6 @@ export function renderThreadHtml({
                 <span class="or-batch-value">${replyBatch}</span>
                 <button data-action="stepper" data-field="threadReplyBatch" data-delta="1" ${busy ? 'disabled' : ''}>${ICON_PLUS}</button>
             </div>
-            <button class="or-pill-btn" data-action="generate-more" ${busy ? 'disabled' : ''}>${busy ? genSpinnerHtml() : '生成消息'}</button>
+            <button class="or-pill-btn" data-action="${busy ? 'cancel-gen' : 'generate-more'}" data-app="messenger"${busy ? ' title="取消这次生成"' : ''}>${busy ? `${genSpinnerHtml()}<span class="or-cancel-label">取消</span>` : '生成消息'}</button>
         </div>`}`;
 }
